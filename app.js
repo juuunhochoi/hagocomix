@@ -141,12 +141,32 @@
       const g = svgEl("g", { class: "booth" + (special ? " zone" : ""), "data-no": no, role: "button", tabindex: -1,
                              "aria-label": special ? name : `${pad2(no)}번 부스` }, svg);
       svgEl("rect", { x, y, width: w, height: h }, g);
-      svgEl("circle", { class: "pin", cx: x + w / 2, cy: y + h / 2, r: special ? 22 : Math.min(w, h) / 2 - 2 }, g);
       if (!special) {
         const label = svgEl("text", { x: x + w / 2, y: y + h / 2 + 1 }, g);
         label.textContent = pad2(no);
       }
       boothEls.set(no, { g, x, y, w, h });
+    });
+
+    // 선택 표시(붉은 화살표): 이웃 부스에 가리지 않도록 모든 부스 위 별도 층에 그림.
+    // 부스의 통로 쪽(map.js BOOTH_AISLE)에 놓여 상하좌우 중 한 방향으로 부스를 가리킴. 모서리는 모두 뾰족하게.
+    const aisleOf = new Map();
+    Object.entries(BOOTH_AISLE).forEach(([side, nos]) => nos.forEach((n) => aisleOf.set(n, side)));
+    const GAP = 3;   // 화살표 끝과 부스 상자 사이
+    const ARROW_SCALE = 0.9;   // 화살표 크기 (끝 위치는 그대로, 끝을 기준으로 줄어듦)
+    const ARROW_AT = {   // [끝 위치 x, y, 회전] — 기본 모양은 아래를 가리키고 몸통이 위로 뻗음
+      up:    (b) => [b.x + b.w / 2, b.y - GAP, 0],
+      down:  (b) => [b.x + b.w / 2, b.y + b.h + GAP, 180],
+      left:  (b) => [b.x - GAP, b.y + b.h / 2, -90],
+      right: (b) => [b.x + b.w + GAP, b.y + b.h / 2, 90],
+    };
+    const marks = svgEl("g", { class: "marks", "aria-hidden": "true" }, svg);
+    boothEls.forEach((b, no) => {
+      const [ax, ay, rot] = ARROW_AT[aisleOf.get(no) || "up"](b);
+      const c = svgEl("g", { class: "sel-arrow" }, marks);
+      const a = svgEl("g", { transform: `translate(${ax} ${ay}) rotate(${rot}) scale(${ARROW_SCALE})` }, c);
+      svgEl("path", { d: "M0 0L-13 -18H-3.5V-46H3.5V-18H13Z" }, a);
+      b.arrow = c;
     });
     refreshFavMarks();
   }
@@ -227,6 +247,22 @@
     view.s = s;
     view.x = vw() / 2 - cx * s;
     view.y = (top + bottom) / 2 - cy * s;
+    applyView(true);
+  }
+
+  // 여러 부스가 모두 보이도록 화면 맞추기 (검색창 아래 ~ 화면 아래)
+  function focusBooths(nos) {
+    const bs = nos.map((n) => boothEls.get(n)).filter(Boolean);
+    if (!bs.length) return;
+    const x0 = Math.min(...bs.map((b) => b.x)) - MAP.x, x1 = Math.max(...bs.map((b) => b.x + b.w)) - MAP.x;
+    const y0 = Math.min(...bs.map((b) => b.y)), y1 = Math.max(...bs.map((b) => b.y + b.h));
+    const top = headerH(), bottom = vh() - sheetH();
+    const PAD = 48;   // 화면 가장자리와 부스 사이 여백(px)
+    const s = Math.min(maxScale(), FOCUS_SCALE,
+      (vw() - PAD * 2) / (x1 - x0), (bottom - top - PAD * 2) / (y1 - y0));
+    view.s = Math.max(minScale(), s);
+    view.x = vw() / 2 - ((x0 + x1) / 2) * view.s;
+    view.y = (top + bottom) / 2 - ((y0 + y1) / 2) * view.s;
     applyView(true);
   }
 
@@ -333,7 +369,7 @@
     resizeTimer = setTimeout(() => {
       fitScale = computeFit();
       syncSheetVars();
-      if (selectedNo != null) focusBooth(selectedNo); else applyView();
+      if (selectedNo != null) focusBooth(selectedNo); else if (multiNos.length) focusBooths(multiNos); else applyView();
     }, 120);
   });
 
@@ -341,13 +377,36 @@
    * 부스 선택 + 하단 시트
    * ======================================================= */
   let selectedNo = null;
+  let multiNos = [];
+
+  // 부스 선택 표시 켜기/끄기 (부스 테두리 + 붉은 화살표)
+  function markSelected(no, on) {
+    const b = boothEls.get(no);
+    if (!b) return;
+    b.g.classList.toggle("selected", on);
+    b.arrow?.classList.toggle("on", on);
+  }   // 이름 검색 + 엔터로 한꺼번에 표시한 부스들
+
+  function clearMulti() {
+    multiNos.forEach((n) => markSelected(n, false));
+    multiNos = [];
+  }
+
+  // 여러 부스를 한꺼번에 선택 표시 (초록 점) 하고 모두 보이게 화면 맞춤. 하단 시트는 닫음.
+  function selectMany(nos) {
+    deselect();
+    multiNos = nos.slice();
+    multiNos.forEach((n) => markSelected(n, true));
+    focusBooths(multiNos);
+  }
 
   function selectBooth(no) {
     const booth = boothByNo.get(no);
     if (!booth) return;
-    if (selectedNo != null && boothEls.get(selectedNo)) boothEls.get(selectedNo).g.classList.remove("selected");
+    clearMulti();
+    if (selectedNo != null) markSelected(selectedNo, false);
     selectedNo = no;
-    boothEls.get(no)?.g.classList.add("selected");
+    markSelected(no, true);
     renderSheet(booth);
     els.works.scrollTop = 0;
     setExpanded(false);
@@ -357,7 +416,8 @@
   }
 
   function deselect() {
-    if (selectedNo != null && boothEls.get(selectedNo)) boothEls.get(selectedNo).g.classList.remove("selected");
+    clearMulti();
+    if (selectedNo != null) markSelected(selectedNo, false);
     selectedNo = null;
     closeSheet();
     try { history.replaceState(null, "", location.pathname + location.search); } catch (_) {}
@@ -594,7 +654,7 @@
       .booth text{fill:${ink};font-size:21px;font-weight:600;text-anchor:middle;dominant-baseline:central;font-family:${font}}
       .booth.fav rect{fill:${favC}} .booth.fav text{fill:#6b3a17}
       .booth.zone rect{fill:transparent;stroke:none} .booth.zone.fav rect{fill:${favC};fill-opacity:.45}
-      .pin{display:none}`;
+      .sel-arrow{display:none}`;
     const clone = els.svg.cloneNode(true);
     clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     clone.setAttribute("width", MAP.width);
@@ -927,7 +987,7 @@
     active = list.length ? 0 : -1;
     dimBooths(mode === "search" ? new Set(list.map((r) => r.booth.no)) : null);
 
-    if (mode === "none" || (mode === "fav" && !list.length)) {
+    if (mode === "none" || (mode === "fav" && !list.length) || document.activeElement !== els.input) {
       els.results.hidden = true;
       els.results.innerHTML = "";
       els.input.setAttribute("aria-expanded", "false");
@@ -988,26 +1048,40 @@
     requestAnimationFrame(() => selectBooth(no));
   }
 
+  // 검색어가 작가명·부스명과 정확히 일치하는 부스들
+  function exactNameBooths(raw) {
+    const q = norm(raw);
+    if (!q) return [];
+    return index.filter((it) => it.name === q || it.authors.some((a) => a.n === q)).map((it) => it.booth.no);
+  }
+
+  // 엔터: 이름이 정확히 일치하는 부스가 여러 개면 모두 표시, 아니면 강조된 결과 하나 선택
+  function enter() {
+    const nos = active <= 0 ? exactNameBooths(els.input.value) : [];
+    if (nos.length < 2) { if (current[active]) choose(current[active].booth.no); return; }
+    els.input.value = "";
+    els.input.blur();
+    renderResults();
+    requestAnimationFrame(() => selectMany(nos));
+  }
+
   els.input.addEventListener("input", renderResults);
   els.input.addEventListener("focus", renderResults);
   els.input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== els.input) renderResults(); }, 0));
   els.input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" && current.length) { e.preventDefault(); setActive((active + 1) % current.length); }
     else if (e.key === "ArrowUp" && current.length) { e.preventDefault(); setActive((active - 1 + current.length) % current.length); }
-    else if (e.key === "Enter" && e.isComposing === false && current[active]) { e.preventDefault(); choose(current[active].booth.no); }
+    else if (e.key === "Enter" && e.isComposing === false && current.length) { e.preventDefault(); enter(); }
     else if (e.key === "Escape") { els.input.value = ""; els.input.blur(); renderResults(); }
   });
   els.clear.addEventListener("pointerdown", (e) => e.preventDefault());
   els.clear.addEventListener("click", () => { els.input.value = ""; renderResults(); els.input.focus(); });
 
-  // 검색창·결과 목록 밖(지도, 부스 등)을 누르면 검색을 처음 상태로 되돌리고 키보드를 내림.
+  // 검색창·결과 목록 밖(지도, 부스 등)을 누르면 검색어는 그대로 두고 키보드와 결과 목록만 내림.
   // 지도는 포인터 캡처를 써서 탭해도 입력창 포커스가 풀리지 않으므로 직접 처리.
   document.addEventListener("pointerdown", (e) => {
     if (e.target.closest(".search-box, #results")) return;
-    if (document.activeElement !== els.input && !els.input.value) return;
-    els.input.value = "";
-    els.input.blur();
-    renderResults();
+    if (document.activeElement === els.input) els.input.blur();   // blur → renderResults 가 목록을 닫음
   }, true);
 
   document.addEventListener("keydown", (e) => {
