@@ -1,13 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 1020" width="1680" height="1020">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 0 1744 1020" width="1744" height="1020">
 <style>
   svg { --map-ink: #545A9E; --map-zone: #C7C6DD; --map-bg: #FFFFFF; }
   .m-zone rect { fill: var(--map-zone); }
   .m-block path, .m-block rect, .m-block circle, .m-arrow polygon { fill: var(--map-ink); }
   .m-line line, .m-line path { stroke: var(--map-ink); fill: none; }
   .m-seat rect { fill: none; stroke: var(--map-ink); stroke-width: 2; }
+  .m-icon .wc-bg { fill: var(--map-ink); }
+  .m-icon .wc-fig * { fill: var(--map-bg); }
   .m-text text { fill: var(--map-ink); font-family: Pretendard, "Apple SD Gothic Neo", sans-serif; font-weight: 700; }
 </style>
-<rect width="1680" height="1020" fill="var(--map-bg)"/>
+<rect x="-64" width="1744" height="1020" fill="var(--map-bg)"/>
 <g class="m-zone">
 <rect x="1261" y="261" width="399" height="178"/>
 </g>
@@ -68,6 +70,20 @@
 <polygon points="1234,674 1251,674 1242.5,658"/>
 <polygon points="1307,695 1307,713 1322,704"/>
 <polygon points="1233,933 1251,933 1242,918"/>
+</g>
+<g class="m-icon" transform="translate(-51.6 494.4) scale(0.9)" aria-label="화장실">
+<rect class="wc-bg" width="48" height="48" rx="8"/>
+<g class="wc-fig">
+<circle cx="13" cy="10.5" r="4"/>
+<rect x="8" y="16.5" width="10" height="13" rx="2"/>
+<rect x="8.6" y="28" width="3.8" height="12" rx="1.2"/>
+<rect x="13.6" y="28" width="3.8" height="12" rx="1.2"/>
+<rect x="23.4" y="8" width="1.2" height="32"/>
+<circle cx="35" cy="10.5" r="4"/>
+<path d="M32 16.5h6l5 14H27z"/>
+<rect x="31.4" y="30" width="3" height="10" rx="1"/>
+<rect x="35.6" y="30" width="3" height="10" rx="1"/>
+</g>
 </g>
 <g class="m-text">
 <text x="718" y="80" font-size="17" text-anchor="middle">출구</text>

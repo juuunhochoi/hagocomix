@@ -127,12 +127,12 @@
 
   function buildMap() {
     const svg = els.svg;
-    svg.setAttribute("viewBox", `0 0 ${MAP.width} ${MAP.height}`);
+    svg.setAttribute("viewBox", `${MAP.x} 0 ${MAP.width} ${MAP.height}`);
     svg.setAttribute("width", MAP.width);
     svg.setAttribute("height", MAP.height);
 
     // 행사장 지도 배경 (map.js 의 SVG: 벽, 동선, 출입구, 글자 등)
-    svgEl("rect", { class: "m-bg", x: 0, y: 0, width: MAP.width, height: MAP.height }, svg);
+    svgEl("rect", { class: "m-bg", x: MAP.x, y: 0, width: MAP.width, height: MAP.height }, svg);
     const layer = svgEl("g", { class: "map-layer" }, svg);
     layer.innerHTML = MAP_LAYER;
 
@@ -223,7 +223,7 @@
     const s = Math.min(maxScale(), Math.max(view.s, FOCUS_SCALE));
     const top = headerH();
     const bottom = vh() - sheetH();
-    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const cx = b.x - MAP.x + b.w / 2, cy = b.y + b.h / 2;
     view.s = s;
     view.x = vw() / 2 - cx * s;
     view.y = (top + bottom) / 2 - cy * s;
@@ -587,6 +587,7 @@
     const style = `
       .m-bg{fill:${bg}} .m-zone rect{fill:${zone}}
       .m-block path,.m-block rect,.m-block circle,.m-arrow polygon{fill:${ink}}
+      .m-icon .wc-bg{fill:${ink}} .m-icon .wc-fig *{fill:${bg}}
       .m-line line{stroke:${ink};fill:none} .m-seat rect{fill:none;stroke:${ink};stroke-width:2}
       .m-text text{fill:${ink};font-weight:700;font-family:${font}}
       .booth rect{fill:${bg};stroke:${ink};stroke-width:2.6}

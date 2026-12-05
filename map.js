@@ -3,10 +3,11 @@
  *  - 하만전 지도/map.png 를 선·면·글자로 따서 만든 벡터입니다.
  *  - 색은 styles.css 의 --map-ink / --map-zone / --map-bg 로 바꿉니다.
  *  - 그룹: m-zone(연보라 영역) m-block(벽·채워진 면, 하나의 path) m-line(사선 벽)
- *          m-seat(좌석) m-arrow(동선 화살표) m-text(글자)
+ *          m-seat(좌석) m-arrow(동선 화살표) m-text(글자) m-icon(화장실)
  *  - 같은 내용의 독립 SVG 파일: assets/map.svg
  * ========================================================= */
-const MAP = { width: 1680, height: 1020 };
+// x: 왼쪽 여백(음수) — 왼쪽 출입구 옆 화장실 아이콘 자리
+const MAP = { x: -64, width: 1744, height: 1020 };
 const MAP_LAYER = `
 <g class="m-zone">
 <rect x="1261" y="261" width="399" height="178"/>
@@ -68,6 +69,20 @@ const MAP_LAYER = `
 <polygon points="1234,674 1251,674 1242.5,658"/>
 <polygon points="1307,695 1307,713 1322,704"/>
 <polygon points="1233,933 1251,933 1242,918"/>
+</g>
+<g class="m-icon" transform="translate(-51.6 494.4) scale(0.9)" aria-label="화장실">
+<rect class="wc-bg" width="48" height="48" rx="8"/>
+<g class="wc-fig">
+<circle cx="13" cy="10.5" r="4"/>
+<rect x="8" y="16.5" width="10" height="13" rx="2"/>
+<rect x="8.6" y="28" width="3.8" height="12" rx="1.2"/>
+<rect x="13.6" y="28" width="3.8" height="12" rx="1.2"/>
+<rect x="23.4" y="8" width="1.2" height="32"/>
+<circle cx="35" cy="10.5" r="4"/>
+<path d="M32 16.5h6l5 14H27z"/>
+<rect x="31.4" y="30" width="3" height="10" rx="1"/>
+<rect x="35.6" y="30" width="3" height="10" rx="1"/>
+</g>
 </g>
 <g class="m-text">
 <text x="718" y="80" font-size="17" text-anchor="middle">출구</text>

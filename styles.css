@@ -183,6 +183,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #map .m-block path { fill: var(--map-ink); }
 #map .m-seat rect { fill: none; stroke: var(--map-ink); stroke-width: 2; }
 #map .m-text text { fill: var(--map-ink); font-weight: 700; }
+#map .m-icon .wc-bg { fill: var(--map-ink); }
+#map .m-icon .wc-fig * { fill: var(--map-bg); }
 #map .map-layer { pointer-events: none; }
 
 #map .booth rect {
