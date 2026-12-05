@@ -541,12 +541,18 @@
     if (rest.length) els.works.append(...(favs.length ? [head("다른 작품")] : []), ...rest);
   }
 
+  // 작가 프로필: 작가 이름과 같은 부스가 있으면 그 부스 사진, 없으면 이름 첫 글자
+  function paintAuthorAvatar(el, name, booths) {
+    const own = booths.find((b) => norm(b.name) === norm(name));
+    paintAvatar(el, own || { ...booths[0], name, avatar: null });
+  }
+
   // 작가 한 명의 시트: 참여한 여러 부스의 작품을 모아서 보여 줌 (이름 검색 + 엔터)
   function renderAuthorSheet(name, nos) {
     const q = norm(name);
     const booths = nos.map((n) => boothByNo.get(n)).filter(Boolean);
     const own = booths.find((b) => norm(b.name) === q);   // 작가 본인 이름의 부스
-    paintAvatar(els.sheetAvatar, own || { ...booths[0], name, avatar: null });
+    paintAuthorAvatar(els.sheetAvatar, name, booths);
     const where = booths.map((b) => (b.special ? b.name : `${pad2(b.no)}`)).join(" · ");
     els.sheetTitle.innerHTML = `<span class="sheet-name">${esc(name)}</span>` +
       `<span class="sheet-authors">참여 부스 ${esc(where)}</span>`;
@@ -1134,6 +1140,10 @@
     if (q) {
       list = search(q);
       mode = "search";
+      // 작가 이름과 정확히 일치하면 맨 위에 "작가 프로필 · 작품 모두보기" 항목
+      const ex = exactNameBooths(q);
+      const soloSame = ex.nos.length === 1 && norm(boothByNo.get(ex.nos[0]).name) === norm(ex.name);
+      if (ex.nos.length && !soloSame) list = [{ author: ex }, ...list];
     } else if (document.activeElement === els.input) {
       list = BOOTHS.filter((b) => hasAnyFav(b.no)).map((b) => ({ booth: b }));
       mode = "fav";
@@ -1144,7 +1154,7 @@
 
     current = list;
     active = list.length ? 0 : -1;
-    dimBooths(mode === "search" ? new Set(list.map((r) => r.booth.no)) : null);
+    dimBooths(mode === "search" ? new Set(list.filter((r) => r.booth).map((r) => r.booth.no)) : null);
 
     if (mode === "none" || (mode === "fav" && !list.length) || document.activeElement !== els.input) {
       els.results.hidden = true;
@@ -1169,6 +1179,25 @@
       els.results.appendChild(head);
     }
     list.forEach((r, i) => {
+      if (r.author) {
+        const { name, nos } = r.author;
+        const li = document.createElement("li");
+        li.className = "result author-result" + (i === active ? " active" : "");
+        li.setAttribute("role", "option");
+        const av = document.createElement("div");
+        av.className = "avatar";
+        paintAuthorAvatar(av, name, nos.map((n) => boothByNo.get(n)));
+        const txt = document.createElement("div");
+        txt.className = "result-text";
+        txt.innerHTML = `<div class="result-main">${esc(name)}</div>` +
+          `<div class="result-sub">작품 모두보기 <span aria-hidden="true">›</span></div>`;
+        li.append(av, txt);
+        li.addEventListener("pointerdown", (e) => e.preventDefault());
+        li.addEventListener("click", () => openAuthor(name, nos));
+        li.addEventListener("pointerenter", () => setActive(i));
+        els.results.appendChild(li);
+        return;
+      }
       const b = r.booth;
       const li = document.createElement("li");
       li.className = "result" + (i === active ? " active" : "") + (hasAnyFav(b.no) ? " fav" : "");
@@ -1224,13 +1253,20 @@
   }
 
   // 엔터: 이름이 정확히 일치하는 부스가 여러 개면 모두 표시, 아니면 강조된 결과 하나 선택
-  function enter() {
-    const { nos, name } = active <= 0 ? exactNameBooths(els.input.value) : { nos: [] };
-    if (nos.length < 2) { if (current[active]) choose(current[active].booth.no); return; }
+  // 작가 화면 열기 (검색 결과 맨 위 작가 항목)
+  function openAuthor(name, nos) {
     els.input.value = "";
     els.input.blur();
     renderResults();
     requestAnimationFrame(() => selectMany(nos, name));
+  }
+
+  // 엔터: 강조된 결과 열기 (작가 항목이면 작가 화면)
+  function enter() {
+    const r = current[active];
+    if (!r) return;
+    if (r.author) openAuthor(r.author.name, r.author.nos);
+    else choose(r.booth.no);
   }
 
   els.input.addEventListener("input", renderResults);

@@ -129,6 +129,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .result-sub { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
 .result mark { background: none; color: inherit; font-weight: 700; }
 .result.fav .result-main::after { content: " ★"; color: var(--fav); }
+.author-result { border-bottom: 1px solid var(--line); }
+.author-result .result-main { font-weight: 700; }
+.author-result .result-sub { color: var(--ink); font-weight: 600; }
 
 .empty {
   padding: 18px 4px;
