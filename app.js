@@ -198,7 +198,7 @@
   const sheetH = () => (els.sheet.classList.contains("open") ? els.sheet.getBoundingClientRect().height : 0);
   const minScale = () => fitScale * 0.8;
   const maxScale = () => Math.max(fitScale * 6, 2.5);
-  const FOCUS_SCALE = 1.4;   // 부스를 선택했을 때 확대 배율 (부스 한 칸 ≈ 60px)
+  const FOCUS_SCALE = 1.15;  // 부스를 선택했을 때 확대 배율 (부스 한 칸 ≈ 50px)
 
   function clampView() {
     view.s = Math.min(maxScale(), Math.max(minScale(), view.s));
