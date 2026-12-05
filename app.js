@@ -21,6 +21,7 @@
     sheetTitle: $("#sheetTitle"),
     sheetLink: $("#sheetLink"),
     sheetBack: $("#sheetBack"),
+    favSort: $("#favSort"),
     boothStar: $("#boothStar"),
     works: $("#works"),
     favBtn: $("#favBtn"),
@@ -718,65 +719,152 @@
       .map((no) => ({ no, booth: boothByNo.get(no), works: groups.get(no).sort((x, y) => x.i - y.i) }));
   }
 
+  // 즐겨찾기 사이드바 정렬: "booth"(부스별) / "author"(작가별). 마지막 선택을 기억
+  const SORT_KEY = "bookfair-fav-sort";
+  let favSort = "booth";
+  try { if (localStorage.getItem(SORT_KEY) === "author") favSort = "author"; } catch (_) {}
+  function setFavSort(v) {
+    favSort = v;
+    try { localStorage.setItem(SORT_KEY, v); } catch (_) {}
+    renderFavPanel();
+    els.favList.scrollTop = 0;
+  }
+  els.favSort.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => setFavSort(btn.dataset.sort)));
+
+  // 작품의 작가 묶음 이름: 작가 칸(공동 작품은 공동 작가 전체를 한 묶음으로)
+  //  → 없거나 단체 이름이면 혼자 하는 부스의 작가, 아니면 부스(단체) 이름
+  function workAuthor(b, w) {
+    if (w.author && norm(w.author) !== norm(b.name)) {
+      const names = w.author.split(/\s*[,/·&]\s*/).map((x) => x.trim()).filter(Boolean);
+      if (names.length) return names.join(", ");
+    }
+    if ((b.authors || []).length === 1) return b.authors[0];
+    return b.name;
+  }
+
+  // 즐겨찾기한 책 한 줄 (withBooth: 작가별 보기에서 어느 부스인지 표시)
+  function favBookRow(no, key, w, withBooth) {
+    const b = boothByNo.get(no);
+    const row = document.createElement("div");
+    row.className = "sb-item book";
+    row.dataset.key = key;
+    const cv = document.createElement("div");
+    cv.className = "sb-cover";
+    if (w.cover) cv.innerHTML = `<img src="${esc(w.cover)}" alt="" loading="lazy">`;
+    else cv.style.background = `linear-gradient(165deg, hsl(${hueOf(no)} 55% 82%), hsl(${(hueOf(no) + 25) % 360} 45% 58%))`;
+    const t = document.createElement("div");
+    t.className = "sb-text";
+    const pr = w.price == null ? "" : w.price === 0 ? "무료" : price(w.price);
+    const sub = withBooth ? (b.special ? b.name : `${pad2(no)}번 부스`) : (w.author && w.author !== b.name ? w.author : "");
+    t.innerHTML = `<div class="sb-main">&lt;${esc(w.title)}&gt;</div>` +
+      (sub ? `<div class="sb-sub">${esc(sub)}</div>` : "") +
+      (pr ? `<div class="sb-price">${pr}</div>` : "");
+    // 샀어요 체크박스: 체크하면 흐리게 + 취소선 (목록에서는 그대로 남음)
+    const done = fav.bought.has(key);
+    row.classList.toggle("done", done);
+    const ck = document.createElement("label");
+    ck.className = "bought";
+    ck.innerHTML = `<input type="checkbox" aria-label="${esc(w.title)} 구매 완료"${done ? " checked" : ""}><span aria-hidden="true"></span>`;
+    ck.addEventListener("click", (e) => e.stopPropagation());   // 체크해도 부스로 이동하지 않게
+    ck.querySelector("input").addEventListener("change", (e) => {
+      e.target.checked ? fav.bought.add(key) : fav.bought.delete(key);
+      // 공동 작품은 작가별 보기에서 여러 곳에 나오므로 같은 책 줄을 모두 맞춤
+      els.favList.querySelectorAll(`.sb-item.book[data-key="${key}"]`).forEach((r) => {
+        r.classList.toggle("done", e.target.checked);
+        r.querySelector(".bought input").checked = e.target.checked;
+      });
+      saveFav();
+    });
+    row.append(ck, cv, t, favStar(w.title, () => { fav.works.delete(key); onFavChange(); }));
+    row.addEventListener("click", () => { closeFavPanel(); selectBooth(no); });
+    return row;
+  }
+
+  // 부스 컨테이너 (머리: 부스 + 부스 즐겨찾기 별, 아래: 책들)
+  function favBoothBox(no, works) {
+    const b = boothByNo.get(no);
+    const box = document.createElement("section");
+    box.className = "sb-booth";
+    const head = document.createElement("div");
+    head.className = "sb-item";
+    const av = document.createElement("div");
+    av.className = "avatar";
+    paintAvatar(av, b);
+    const txt = document.createElement("div");
+    txt.className = "sb-text";
+    const at = authorText(b);
+    txt.innerHTML = `<div class="sb-main">${esc(boothLabel(b))}</div>` + (at ? `<div class="sb-sub">${esc(at)}</div>` : "");
+    const bs = favStar(boothLabel(b), () => {
+      fav.booths.has(no) ? fav.booths.delete(no) : fav.booths.add(no);
+      onFavChange();
+    });
+    bs.setAttribute("aria-pressed", String(fav.booths.has(no)));
+    head.append(av, txt, bs);
+    head.addEventListener("click", () => { closeFavPanel(); selectBooth(no); });
+    box.appendChild(head);
+    works.forEach(({ key, w }) => box.appendChild(favBookRow(no, key, w, false)));
+    return box;
+  }
+
+  // 작가 컨테이너 (머리: 작가 + 참여 부스, 아래: 그 작가의 즐겨찾기한 책들)
+  function favAuthorBox(name, items) {
+    const booths = [...new Set(items.map((x) => x.no))].map((n) => boothByNo.get(n));
+    const box = document.createElement("section");
+    box.className = "sb-booth";
+    const head = document.createElement("div");
+    head.className = "sb-item";
+    const av = document.createElement("div");
+    av.className = "avatar";
+    paintAuthorAvatar(av, name, booths);
+    const all = exactNameBooths(name).nos;   // 작가가 참여한 모든 부스
+    const where = (all.length ? all : booths.map((b) => b.no)).map((n) => {
+      const b = boothByNo.get(n);
+      return b.special ? b.name : pad2(n);
+    }).join(" · ");
+    const txt = document.createElement("div");
+    txt.className = "sb-text";
+    txt.innerHTML = `<div class="sb-main">${esc(name)}</div><div class="sb-sub">참여 부스 ${esc(where)}</div>`;
+    head.append(av, txt);
+    head.addEventListener("click", () => {
+      closeFavPanel();
+      if (all.length >= 2) selectMany(all, name); else selectBooth(booths[0].no);
+    });
+    box.appendChild(head);
+    items.forEach(({ no, key, w }) => box.appendChild(favBookRow(no, key, w, true)));
+    return box;
+  }
+
   function renderFavPanel() {
     const list = els.favList;
     list.innerHTML = "";
     els.favSave.disabled = !(fav.booths.size + fav.works.size);
-    const groups = new Map(favGroups().map((g) => [g.no, g.works]));
-    [...groups.keys()].forEach((no) => {
-      const b = boothByNo.get(no);
-      const box = document.createElement("section");
-      box.className = "sb-booth";
+    els.favSort.querySelectorAll("button").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.sort === favSort)));
+    const groups = favGroups();
 
-      const head = document.createElement("div");
-      head.className = "sb-item";
-      const av = document.createElement("div");
-      av.className = "avatar";
-      paintAvatar(av, b);
-      const txt = document.createElement("div");
-      txt.className = "sb-text";
-      const at = authorText(b);
-      txt.innerHTML = `<div class="sb-main">${esc(boothLabel(b))}</div>` + (at ? `<div class="sb-sub">${esc(at)}</div>` : "");
-      const bs = favStar(boothLabel(b), () => {
-        fav.booths.has(no) ? fav.booths.delete(no) : fav.booths.add(no);
-        onFavChange();
-      });
-      bs.setAttribute("aria-pressed", String(fav.booths.has(no)));
-      head.append(av, txt, bs);
-      head.addEventListener("click", () => { closeFavPanel(); selectBooth(no); });
-      box.appendChild(head);
+    if (favSort === "booth") {
+      groups.forEach((g) => list.appendChild(favBoothBox(g.no, g.works)));
+      return;
+    }
 
-      groups.get(no).sort((x, y) => x.i - y.i).forEach(({ key, w }) => {
-        const row = document.createElement("div");
-        row.className = "sb-item book";
-        const cv = document.createElement("div");
-        cv.className = "sb-cover";
-        if (w.cover) cv.innerHTML = `<img src="${esc(w.cover)}" alt="" loading="lazy">`;
-        else cv.style.background = `linear-gradient(165deg, hsl(${hueOf(no)} 55% 82%), hsl(${(hueOf(no) + 25) % 360} 45% 58%))`;
-        const t = document.createElement("div");
-        t.className = "sb-text";
-        const pr = w.price == null ? "" : w.price === 0 ? "무료" : price(w.price);
-        t.innerHTML = `<div class="sb-main">&lt;${esc(w.title)}&gt;</div>` +
-          (w.author && w.author !== b.name ? `<div class="sb-sub">${esc(w.author)}</div>` : "") +
-          (pr ? `<div class="sb-price">${pr}</div>` : "");
-        // 샀어요 체크박스: 체크하면 흐리게 + 취소선 (목록에서는 그대로 남음)
-        const done = fav.bought.has(key);
-        row.classList.toggle("done", done);
-        const ck = document.createElement("label");
-        ck.className = "bought";
-        ck.innerHTML = `<input type="checkbox" aria-label="${esc(w.title)} 구매 완료"${done ? " checked" : ""}><span aria-hidden="true"></span>`;
-        ck.addEventListener("click", (e) => e.stopPropagation());   // 체크해도 부스로 이동하지 않게
-        ck.querySelector("input").addEventListener("change", (e) => {
-          e.target.checked ? fav.bought.add(key) : fav.bought.delete(key);
-          row.classList.toggle("done", e.target.checked);
-          saveFav();
-        });
-        row.append(ck, cv, t, favStar(w.title, () => { fav.works.delete(key); onFavChange(); }));
-        row.addEventListener("click", () => { closeFavPanel(); selectBooth(no); });
-        box.appendChild(row);
-      });
-      list.appendChild(box);
-    });
+    // 작가별: 즐겨찾기한 책을 작가마다 모음 (공동 작품은 공동 작가 묶음 하나로), 이름 가나다순
+    const byAuthor = new Map();
+    groups.forEach((g) => g.works.forEach(({ key, i, w }) => {
+      const name = workAuthor(g.booth, w), k = norm(name);
+      if (!byAuthor.has(k)) byAuthor.set(k, { name, items: [] });
+      byAuthor.get(k).items.push({ no: g.no, key, i, w });
+    }));
+    [...byAuthor.values()].sort((a, b) => a.name.localeCompare(b.name, "ko"))
+      .forEach(({ name, items }) => list.appendChild(favAuthorBox(name, items)));
+
+    // 책 없이 부스만 즐겨찾기한 것은 아래에 부스로
+    const boothOnly = [...fav.booths].filter((no) => boothByNo.has(no)).sort((a, b) => a - b);
+    if (boothOnly.length) {
+      const h = document.createElement("div");
+      h.className = "sb-label";
+      h.textContent = "즐겨찾기한 부스";
+      list.appendChild(h);
+      boothOnly.forEach((no) => list.appendChild(favBoothBox(no, [])));
+    }
   }
 
   function openFavPanel() {
