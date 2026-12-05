@@ -1000,6 +1000,16 @@
   els.clear.addEventListener("pointerdown", (e) => e.preventDefault());
   els.clear.addEventListener("click", () => { els.input.value = ""; renderResults(); els.input.focus(); });
 
+  // 검색창·결과 목록 밖(지도, 부스 등)을 누르면 검색을 처음 상태로 되돌리고 키보드를 내림.
+  // 지도는 포인터 캡처를 써서 탭해도 입력창 포커스가 풀리지 않으므로 직접 처리.
+  document.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".search-box, #results")) return;
+    if (document.activeElement !== els.input && !els.input.value) return;
+    els.input.value = "";
+    els.input.blur();
+    renderResults();
+  }, true);
+
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && els.favPanel.classList.contains("open")) { closeFavPanel(); return; }
     if (e.key === "Escape" && document.activeElement !== els.input && selectedNo != null) deselect();
