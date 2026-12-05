@@ -213,6 +213,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #map .sel-arrow.on { display: block; }
 #map .sel-arrow path { fill: var(--select-mark, #E5322D); transform-box: view-box; transform-origin: 0 0; }
 #map .booth.selected:not(.fav) rect { fill: var(--select-fill, #FFE1E6); }
+/* 이름 검색 + 엔터로 여러 부스를 표시할 때는 즐겨찾기 부스도 연분홍 */
+#map .booth.selected.multi rect { fill: var(--select-fill, #FFE1E6); }
+#map .booth.selected.multi text { fill: var(--map-ink); }
 #map .sel-arrow.on path { animation: mark-in .18s ease-out; }
 @keyframes mark-in { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 #map .booth.dim { opacity: .35; }
@@ -265,6 +268,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sheet.expanded .sheet-handle span { width: 48px; }
 .sheet.compact .sheet-head { border-bottom: 0; padding-bottom: 6px; }
 .sheet.compact .works { display: none; }
+.works-head { grid-column: 1 / -1; margin-bottom: -8px; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+.works-head ~ .works-head { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.works-head.booth-head button { padding: 0; border: 0; background: none; font: inherit; font-size: 13px;
+  font-weight: 700; color: var(--ink); cursor: pointer; }
+.works-head.booth-head span { color: var(--ink-soft); }
+.work:not(.in-fav) .work-booth { display: none; }   /* 부스별 칸 안에서는 부스 태그 생략 */
 .sheet.compact .sheet-head .avatar { width: 56px; height: 56px; }
 .sheet.compact .sheet-title { font-size: 16px; font-weight: 600; }
 .sheet.dragging { transition: none; }
@@ -294,6 +303,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border-bottom: 1px solid var(--line);
 }
 .sheet-head .avatar { width: 40px; height: 40px; }
+.sheet-back { flex: none; width: 32px; height: 32px; margin-left: -6px; padding: 0; border: 0; border-radius: 50%;
+  background: none; display: grid; place-items: center; cursor: pointer; }
+.sheet-back[hidden] { display: none; }
+.sheet-back:active { background: var(--chip); }
+.sheet-back svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 2.4;
+  stroke-linecap: round; stroke-linejoin: round; }
 .sheet-title {
   flex: 1;
   min-width: 0;
@@ -318,6 +333,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cover-img { background: #f3f3f8; }
 .cover-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .work-author { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
+.work-booth { display: inline-block; margin-top: 4px; padding: 2px 8px; border: 0; border-radius: 999px;
+  background: var(--chip); color: var(--ink); font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; }
 .work-price.muted { color: #aaa; font-weight: 500; }
 
 /* 위탁판매 구역 */
@@ -326,6 +343,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #map .booth.zone.fav rect { fill: rgba(255, 138, 61, 0.45); }
 /* 위탁판매 영역 선택: 연분홍을 곱하기로 섞어 아래 '위탁판매 팝업' 글자가 그대로 보이게 */
 #map .booth.zone.selected:not(.fav) rect { mix-blend-mode: multiply; }
+#map .booth.zone.selected.multi rect { fill: var(--select-fill, #FFE1E6); mix-blend-mode: multiply; }
 
 /* 별 버튼 */
 .star {
@@ -484,6 +502,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sb-booth .sb-item.book { padding-left: 26px; gap: 10px; padding-top: 8px; padding-bottom: 8px; }
 .sb-booth .sb-item.book:nth-child(2) { margin-top: 6px; }   /* 부스명 구분선과 첫 책 사이 */
 .sb-item.book .sb-cover { width: 34px; height: 48px; }
+/* 샀어요 체크박스 */
+.sb-booth .sb-item.book { padding-left: 12px; }
+.bought { position: relative; flex: none; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; }
+.bought input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.bought span { width: 20px; height: 20px; border: 2px solid var(--ink-soft); border-radius: 6px; background: #fff;
+  transition: background .15s, border-color .15s; }
+.bought input:checked + span { background: var(--ink); border-color: var(--ink);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.2 3.2L15 7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-size: 100% 100%; }
+.bought input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.sb-item.book.done .sb-cover { opacity: .45; }
+.sb-item.book.done .sb-main { text-decoration: line-through; color: var(--ink-soft); }
+.sb-item.book.done .sb-sub, .sb-item.book.done .sb-price { color: var(--ink-soft); }
 .sb-item.book .sb-main { font-size: 12.5px; }
 .sb-item.book .sb-sub { font-size: 11px; }
 .sb-item.book .sb-price { font-size: 10.5px; }

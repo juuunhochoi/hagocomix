@@ -20,6 +20,7 @@
     sheetAvatar: $("#sheetAvatar"),
     sheetTitle: $("#sheetTitle"),
     sheetLink: $("#sheetLink"),
+    sheetBack: $("#sheetBack"),
     boothStar: $("#boothStar"),
     works: $("#works"),
     favBtn: $("#favBtn"),
@@ -34,14 +35,16 @@
    * 즐겨찾기 (localStorage)
    * ======================================================= */
   const FAV_KEY = "bookfair-favorites-v1";
-  const fav = { booths: new Set(), works: new Set() };
+  // bought: 즐겨찾기한 작품 중 "샀어요" 체크한 것 (작품 키)
+  const fav = { booths: new Set(), works: new Set(), bought: new Set() };
   try {
     const saved = JSON.parse(localStorage.getItem(FAV_KEY) || "{}");
     (saved.booths || []).forEach((n) => fav.booths.add(n));
     (saved.works || []).forEach((k) => fav.works.add(k));
+    (saved.bought || []).forEach((k) => fav.bought.add(k));
   } catch (_) { /* 저장소를 쓸 수 없어도 동작 */ }
 
-  // 주소(URL)에도 즐겨찾기를 함께 담아 둠: ?fb=부스번호들&fw=부스-작품번호들
+  // 주소(URL)에도 즐겨찾기를 함께 담아 둠: ?fb=부스번호들&fw=부스-작품번호들&fx=산 작품들
   //  - 서버 없이도, 인스타그램 등 앱 안 브라우저 → 외부 브라우저로 옮겨 열거나
   //    주소를 북마크/복사해 두면 즐겨찾기가 그대로 따라감
   (() => {
@@ -52,6 +55,7 @@
         const m = /^(\d+)-(\d+)$/.exec(k);
         if (m && boothByNo.get(+m[1])?.works[+m[2]]) fav.works.add(k);
       });
+      (q.get("fx") || "").split(",").forEach((k) => { if (fav.works.has(k)) fav.bought.add(k); });
     } catch (_) {}
   })();
   // 브라우저가 저장 공간을 임의로 비우지 않도록 요청 (지원하는 브라우저만)
@@ -63,11 +67,14 @@
     const fw = [...fav.works].sort().join(",");
     fb ? u.searchParams.set("fb", fb) : u.searchParams.delete("fb");
     fw ? u.searchParams.set("fw", fw) : u.searchParams.delete("fw");
+    const fx = [...fav.bought].sort().join(",");
+    fx ? u.searchParams.set("fx", fx) : u.searchParams.delete("fx");
     return u.toString().replace(/%2C/gi, ",");
   }
   function saveFav() {
+    fav.bought.forEach((k) => { if (!fav.works.has(k)) fav.bought.delete(k); });   // 즐겨찾기에서 빠진 작품은 구매 체크도 지움
     try {
-      localStorage.setItem(FAV_KEY, JSON.stringify({ booths: [...fav.booths], works: [...fav.works] }));
+      localStorage.setItem(FAV_KEY, JSON.stringify({ booths: [...fav.booths], works: [...fav.works], bought: [...fav.bought] }));
     } catch (_) {}
     try { history.replaceState(history.state, "", favURL()); } catch (_) {}
   }
@@ -378,6 +385,7 @@
    * ======================================================= */
   let selectedNo = null;
   let multiNos = [];
+  let authorKeys = null;   // 작가 시트에 보이는 작품들의 즐겨찾기 키 (부스 시트일 때는 null)
 
   // 부스 선택 표시 켜기/끄기 (부스 테두리 + 붉은 화살표)
   function markSelected(no, on) {
@@ -388,26 +396,44 @@
   }   // 이름 검색 + 엔터로 한꺼번에 표시한 부스들
 
   function clearMulti() {
-    multiNos.forEach((n) => markSelected(n, false));
+    multiNos.forEach((n) => { markSelected(n, false); boothEls.get(n)?.g.classList.remove("multi"); });
     multiNos = [];
   }
 
   // 여러 부스를 한꺼번에 선택 표시 (초록 점) 하고 모두 보이게 화면 맞춤. 하단 시트는 닫음.
-  function selectMany(nos) {
+  // 작가 화면에서 부스로 들어갔을 때 돌아갈 곳 { name, nos, scroll, expanded }
+  let backTo = null;
+  let authorName = null;
+
+  function selectMany(nos, name, restore) {
     deselect();
+    authorName = name || null;
     multiNos = nos.slice();
-    multiNos.forEach((n) => markSelected(n, true));
+    multiNos.forEach((n) => { markSelected(n, true); boothEls.get(n)?.g.classList.add("multi"); });   // multi: 즐겨찾기 부스도 연분홍
+    if (name) {
+      renderAuthorSheet(name, multiNos);
+      setExpanded(!!(restore && restore.expanded));
+      openSheet();
+      els.works.scrollTop = restore ? restore.scroll : 0;   // 돌아왔을 때는 보던 위치 그대로
+    }
     focusBooths(multiNos);
   }
 
   function selectBooth(no) {
     const booth = boothByNo.get(no);
     if (!booth) return;
+    // 작가 화면에서 부스를 누르면 돌아갈 곳을 기억 (부스 → 다른 부스로 옮겨도 유지)
+    if (authorKeys && authorName) {
+      backTo = { name: authorName, nos: multiNos.slice(), scroll: els.works.scrollTop,
+                 expanded: els.sheet.classList.contains("expanded") };
+    }
     clearMulti();
+    authorName = null;
     if (selectedNo != null) markSelected(selectedNo, false);
     selectedNo = no;
     markSelected(no, true);
     renderSheet(booth);
+    els.sheetBack.hidden = !backTo;
     els.works.scrollTop = 0;
     setExpanded(false);
     openSheet();
@@ -417,6 +443,9 @@
 
   function deselect() {
     clearMulti();
+    backTo = null;
+    authorName = null;
+    els.sheetBack.hidden = true;
     if (selectedNo != null) markSelected(selectedNo, false);
     selectedNo = null;
     closeSheet();
@@ -458,6 +487,9 @@
       (at ? `<span class="sheet-authors">${esc(at)}</span>` : "");
     els.sheetLink.hidden = !booth.url;
     if (booth.url) els.sheetLink.href = booth.url;
+    authorKeys = null;
+    els.boothStar.hidden = false;
+    els.boothStar.setAttribute("aria-label", "부스 즐겨찾기");
     els.boothStar.innerHTML = STAR_SVG;
     els.boothStar.setAttribute("aria-pressed", String(isBoothFav(booth.no)));
 
@@ -465,61 +497,174 @@
     const hasWorks = !!(booth.works && booth.works.length);
     els.sheet.classList.toggle("compact", !hasWorks);   // 작품 정보가 없으면 헤더만 보이는 작은 시트
     if (!hasWorks) return;
-    booth.works.forEach((w, i) => {
-      const key = workKey(booth.no, i);
-      const item = document.createElement("article");
-      item.className = "work";
-
-      const cover = document.createElement("div");
-      if (w.cover) {
-        cover.className = "cover cover-img";
-        const img = document.createElement("img");
-        img.src = w.cover; img.alt = `${w.title} 표지`; img.loading = "lazy"; img.decoding = "async";
-        cover.appendChild(img);
-      } else {
-        const h = (hueOf(booth.no) + i * 35) % 360;
-        cover.className = "cover cover-gen";
-        cover.innerHTML =
-          `<div class="art" style="background:
-             radial-gradient(circle at 35% 40%, hsl(${h} 70% 92%) 0 18%, transparent 19%),
-             linear-gradient(165deg, hsl(${h} 55% 82%), hsl(${(h + 25) % 360} 45% 58%))"></div>
-           <div class="spine${/[A-Za-z0-9]/.test(w.title) ? " latin" : ""}">${esc(/[A-Za-z0-9]/.test(w.title) ? w.title.slice(0, 12) : w.title.replace(/\s+/g, "").slice(0, 7))}</div>`;
-      }
-
-      const title = document.createElement("div");
-      title.className = "work-title";
-      title.innerHTML = `<span>&lt;${esc(w.title)}&gt;</span>`;
-      const star = document.createElement("button");
-      star.type = "button";
-      star.className = "star small";
-      star.innerHTML = STAR_SVG;
-      star.setAttribute("aria-label", `${w.title} 즐겨찾기`);
-      star.dataset.key = key;
-      star.setAttribute("aria-pressed", String(fav.works.has(key)));
-      star.addEventListener("click", () => {
-        fav.works.has(key) ? fav.works.delete(key) : fav.works.add(key);
-        onFavChange();
-      });
-      title.appendChild(star);
-
-      const p = document.createElement("div");
-      p.className = "work-price";
-      p.textContent = w.price == null ? "가격 미정" : w.price === 0 ? "무료" : price(w.price);
-      if (w.price == null) p.classList.add("muted");
-
-      item.append(cover, title);
-      if (w.author && w.author !== booth.name) {
-        const a = document.createElement("div");
-        a.className = "work-author";
-        a.textContent = w.author;
-        item.append(a);
-      }
-      item.append(p);
-      els.works.appendChild(item);
-    });
+    booth.works.forEach((w, i) => els.works.appendChild(workCard(booth, w, i)));
+    arrangeWorks();
   }
 
+  // 작품 칸 정렬
+  //  - 부스 시트: 즐겨찾기한 작품이 있으면 위에 따로 모으고, 나머지는 아래에 원래 순서대로
+  //  - 작가 시트(authorKeys): 즐겨찾기와 상관없이 부스별 칸에 원래 순서대로
+  function arrangeWorks() {
+    els.works.querySelectorAll(".works-head").forEach((h) => h.remove());
+    const cards = [...els.works.querySelectorAll(".work")];
+    cards.forEach((c, i) => { if (c.dataset.order == null) c.dataset.order = i; });
+    const byOrder = (a, b) => a.dataset.order - b.dataset.order;
+    const pickFav = (c) => !authorKeys && fav.works.has(c.dataset.key);
+    const favs = cards.filter(pickFav).sort(byOrder);
+    const rest = cards.filter((c) => !pickFav(c)).sort(byOrder);
+    const head = (text) => {
+      const h = document.createElement("div");
+      h.className = "works-head";
+      h.textContent = text;
+      return h;
+    };
+    cards.forEach((c) => c.classList.toggle("in-fav", favs.includes(c)));   // 부스 태그는 즐겨찾기 칸에서만
+    if (favs.length) els.works.append(head(`즐겨찾기한 작품 ${favs.length}`), ...favs);
+
+    if (authorKeys) {
+      const byBooth = new Map();
+      rest.forEach((c) => {
+        const no = Number(c.dataset.booth);
+        if (!byBooth.has(no)) byBooth.set(no, []);
+        byBooth.get(no).push(c);
+      });
+      byBooth.forEach((list, no) => {
+        const b = boothByNo.get(no);
+        const h = head("");
+        h.classList.add("booth-head");
+        h.innerHTML = `<button type="button">${esc(boothLabel(b))} <span aria-hidden="true">›</span></button>`;
+        h.querySelector("button").addEventListener("click", () => selectBooth(no));
+        els.works.append(h, ...list);
+      });
+      return;
+    }
+    if (rest.length) els.works.append(...(favs.length ? [head("다른 작품")] : []), ...rest);
+  }
+
+  // 작가 한 명의 시트: 참여한 여러 부스의 작품을 모아서 보여 줌 (이름 검색 + 엔터)
+  function renderAuthorSheet(name, nos) {
+    const q = norm(name);
+    const booths = nos.map((n) => boothByNo.get(n)).filter(Boolean);
+    const own = booths.find((b) => norm(b.name) === q);   // 작가 본인 이름의 부스
+    paintAvatar(els.sheetAvatar, own || { ...booths[0], name, avatar: null });
+    const where = booths.map((b) => (b.special ? b.name : `${pad2(b.no)}`)).join(" · ");
+    els.sheetTitle.innerHTML = `<span class="sheet-name">${esc(name)}</span>` +
+      `<span class="sheet-authors">참여 부스 ${esc(where)}</span>`;
+    els.sheetLink.hidden = !(own && own.url);
+    if (own && own.url) els.sheetLink.href = own.url;
+
+    // 이 작가가 참여한 작품:
+    //  - 작품의 작가 칸에 이름이 있음
+    //  - 작가 칸이 비었거나 부스(단체) 이름인데, 이 작가가 그 부스 멤버임 (예: 단체 합동지)
+    const isMine = (b, w) => {
+      const member = norm(b.name) === q || (b.authors || []).some((a) => norm(a) === q);
+      if (!w.author || norm(w.author) === norm(b.name)) return member;
+      return w.author.split(/\s*[,/·&]\s*/).some((a) => norm(a) === q);
+    };
+    els.works.innerHTML = "";
+    authorKeys = [];
+    booths.forEach((b) => (b.works || []).forEach((w, i) => {
+      if (!isMine(b, w)) return;
+      els.works.appendChild(workCard(b, w, i, true));
+      authorKeys.push(workKey(b.no, i));
+    }));
+    els.sheet.classList.toggle("compact", !authorKeys.length);
+    arrangeWorks();
+
+    // 작가 옆 별: 이 작가의 작품 전체를 한꺼번에 즐겨찾기 (작품이 없으면 숨김)
+    els.boothStar.hidden = !authorKeys.length;
+    els.boothStar.innerHTML = STAR_SVG;
+    els.boothStar.setAttribute("aria-label", `${name} 작품 모두 즐겨찾기`);
+    syncAuthorStar();
+  }
+
+  const authorAllFav = () => !!authorKeys && authorKeys.length > 0 && authorKeys.every((k) => fav.works.has(k));
+  function syncAuthorStar() {
+    if (!authorKeys) return;
+    const all = authorAllFav();
+    els.boothStar.setAttribute("aria-pressed", String(all));
+    // 작가 별이 켜지면 표시된 부스들도 연분홍 대신 원래 즐겨찾기 색(주황)으로
+    multiNos.forEach((n) => boothEls.get(n)?.g.classList.toggle("multi", !all));
+  }
+
+  // 작품 카드. withBooth: 카드 아래에 어느 부스인지 표시 (누르면 그 부스로 이동)
+  function workCard(booth, w, i, withBooth = false) {
+    const key = workKey(booth.no, i);
+    const item = document.createElement("article");
+    item.className = "work";
+    item.dataset.key = key;
+    item.dataset.booth = booth.no;
+
+    const cover = document.createElement("div");
+    if (w.cover) {
+      cover.className = "cover cover-img";
+      const img = document.createElement("img");
+      img.src = w.cover; img.alt = `${w.title} 표지`; img.loading = "lazy"; img.decoding = "async";
+      cover.appendChild(img);
+    } else {
+      const h = (hueOf(booth.no) + i * 35) % 360;
+      cover.className = "cover cover-gen";
+      cover.innerHTML =
+        `<div class="art" style="background:
+           radial-gradient(circle at 35% 40%, hsl(${h} 70% 92%) 0 18%, transparent 19%),
+           linear-gradient(165deg, hsl(${h} 55% 82%), hsl(${(h + 25) % 360} 45% 58%))"></div>
+         <div class="spine${/[A-Za-z0-9]/.test(w.title) ? " latin" : ""}">${esc(/[A-Za-z0-9]/.test(w.title) ? w.title.slice(0, 12) : w.title.replace(/\s+/g, "").slice(0, 7))}</div>`;
+    }
+
+    const title = document.createElement("div");
+    title.className = "work-title";
+    title.innerHTML = `<span>&lt;${esc(w.title)}&gt;</span>`;
+    const star = document.createElement("button");
+    star.type = "button";
+    star.className = "star small";
+    star.innerHTML = STAR_SVG;
+    star.setAttribute("aria-label", `${w.title} 즐겨찾기`);
+    star.dataset.key = key;
+    star.setAttribute("aria-pressed", String(fav.works.has(key)));
+    star.addEventListener("click", () => {
+      fav.works.has(key) ? fav.works.delete(key) : fav.works.add(key);
+      onFavChange();
+    });
+    title.appendChild(star);
+
+    const p = document.createElement("div");
+    p.className = "work-price";
+    p.textContent = w.price == null ? "가격 미정" : w.price === 0 ? "무료" : price(w.price);
+    if (w.price == null) p.classList.add("muted");
+
+    item.append(cover, title);
+    if (w.author && w.author !== booth.name) {
+      const a = document.createElement("div");
+      a.className = "work-author";
+      a.textContent = w.author;
+      item.append(a);
+    }
+    item.append(p);
+    if (withBooth) {
+      const t = document.createElement("button");
+      t.type = "button";
+      t.className = "work-booth";
+      t.textContent = booth.special ? booth.name : `${pad2(booth.no)}번 부스`;
+      t.addEventListener("click", () => selectBooth(booth.no));
+      item.append(t);
+    }
+    return item;
+  }
+
+  // 뒤로가기: 부스 화면 → 작가 검색 결과(여러 부스 + 작품 목록)
+  els.sheetBack.addEventListener("click", () => {
+    if (!backTo) return;
+    const { name, nos, scroll, expanded } = backTo;
+    selectMany(nos, name, { scroll, expanded });
+  });
+
   els.boothStar.addEventListener("click", () => {
+    if (authorKeys) {   // 작가 시트: 모두 즐겨찾기 ↔ 모두 해제
+      const on = !authorAllFav();
+      authorKeys.forEach((k) => (on ? fav.works.add(k) : fav.works.delete(k)));
+      onFavChange();
+      return;
+    }
     if (selectedNo == null) return;
     fav.booths.has(selectedNo) ? fav.booths.delete(selectedNo) : fav.booths.add(selectedNo);
     onFavChange();
@@ -533,7 +678,9 @@
     saveFav();
     refreshFavMarks();
     if (selectedNo != null) els.boothStar.setAttribute("aria-pressed", String(fav.booths.has(selectedNo)));
+    syncAuthorStar();
     els.works.querySelectorAll(".star[data-key]").forEach((b) => b.setAttribute("aria-pressed", String(fav.works.has(b.dataset.key))));
+    arrangeWorks();
     els.favBtn.setAttribute("aria-pressed", String(fav.booths.size + fav.works.size > 0));
     if (els.favPanel.classList.contains("open")) renderFavPanel();
   }
@@ -606,7 +753,19 @@
         t.innerHTML = `<div class="sb-main">&lt;${esc(w.title)}&gt;</div>` +
           (w.author && w.author !== b.name ? `<div class="sb-sub">${esc(w.author)}</div>` : "") +
           (pr ? `<div class="sb-price">${pr}</div>` : "");
-        row.append(cv, t, favStar(w.title, () => { fav.works.delete(key); onFavChange(); }));
+        // 샀어요 체크박스: 체크하면 흐리게 + 취소선 (목록에서는 그대로 남음)
+        const done = fav.bought.has(key);
+        row.classList.toggle("done", done);
+        const ck = document.createElement("label");
+        ck.className = "bought";
+        ck.innerHTML = `<input type="checkbox" aria-label="${esc(w.title)} 구매 완료"${done ? " checked" : ""}><span aria-hidden="true"></span>`;
+        ck.addEventListener("click", (e) => e.stopPropagation());   // 체크해도 부스로 이동하지 않게
+        ck.querySelector("input").addEventListener("change", (e) => {
+          e.target.checked ? fav.bought.add(key) : fav.bought.delete(key);
+          row.classList.toggle("done", e.target.checked);
+          saveFav();
+        });
+        row.append(ck, cv, t, favStar(w.title, () => { fav.works.delete(key); onFavChange(); }));
         row.addEventListener("click", () => { closeFavPanel(); selectBooth(no); });
         box.appendChild(row);
       });
@@ -648,7 +807,7 @@
       .m-bg{fill:${bg}} .m-zone rect{fill:${zone}}
       .m-block path,.m-block rect,.m-block circle,.m-arrow polygon{fill:${ink}}
       .m-icon .wc-bg{fill:${ink}} .m-icon .wc-fig *{fill:${bg}}
-      .m-line line{stroke:${ink};fill:none} .m-seat rect{fill:none;stroke:${ink};stroke-width:2}
+      .m-line line,.m-line path{stroke:${ink};fill:none} .m-seat rect{fill:none;stroke:${ink};stroke-width:2}
       .m-text text{fill:${ink};font-weight:700;font-family:${font}}
       .booth rect{fill:${bg};stroke:${ink};stroke-width:2.6}
       .booth text{fill:${ink};font-size:21px;font-weight:600;text-anchor:middle;dominant-baseline:central;font-family:${font}}
@@ -1045,24 +1204,33 @@
     els.input.blur();
     renderResults();
     // 결과 패널이 닫힌 뒤 헤더 높이 기준으로 위치 계산
+    backTo = null;   // 새로 검색해서 고른 부스는 돌아갈 작가 화면이 없음
     requestAnimationFrame(() => selectBooth(no));
   }
 
   // 검색어가 작가명·부스명과 정확히 일치하는 부스들
+  // 반환: { nos: 부스 번호들, name: 원래 표기의 이름 }
   function exactNameBooths(raw) {
     const q = norm(raw);
-    if (!q) return [];
-    return index.filter((it) => it.name === q || it.authors.some((a) => a.n === q)).map((it) => it.booth.no);
+    if (!q) return { nos: [], name: "" };
+    let name = "";
+    const nos = index.filter((it) => {
+      const a = it.authors.find((x) => x.n === q);
+      if (a && !name) name = a.name;
+      if (it.name === q && !name) name = it.booth.name;
+      return it.name === q || !!a;
+    }).map((it) => it.booth.no);
+    return { nos, name: name || raw.trim() };
   }
 
   // 엔터: 이름이 정확히 일치하는 부스가 여러 개면 모두 표시, 아니면 강조된 결과 하나 선택
   function enter() {
-    const nos = active <= 0 ? exactNameBooths(els.input.value) : [];
+    const { nos, name } = active <= 0 ? exactNameBooths(els.input.value) : { nos: [] };
     if (nos.length < 2) { if (current[active]) choose(current[active].booth.no); return; }
     els.input.value = "";
     els.input.blur();
     renderResults();
-    requestAnimationFrame(() => selectMany(nos));
+    requestAnimationFrame(() => selectMany(nos, name));
   }
 
   els.input.addEventListener("input", renderResults);
