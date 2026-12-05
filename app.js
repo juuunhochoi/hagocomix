@@ -817,10 +817,7 @@
     av.className = "avatar";
     paintAuthorAvatar(av, name, booths);
     const all = exactNameBooths(name).nos;   // 작가가 참여한 모든 부스
-    const where = (all.length ? all : booths.map((b) => b.no)).map((n) => {
-      const b = boothByNo.get(n);
-      return b.special ? b.name : pad2(n);
-    }).join(" · ");
+    const where = authorWhere(name, booths.map((b) => b.no));
     const txt = document.createElement("div");
     txt.className = "sb-text";
     txt.innerHTML = `<div class="sb-main">${esc(name)}</div><div class="sb-sub">참여 부스 ${esc(where)}</div>`;
@@ -832,6 +829,30 @@
     box.appendChild(head);
     items.forEach(({ no, key, w }) => box.appendChild(favBookRow(no, key, w, true)));
     return box;
+  }
+
+  // 작가별 묶음: 즐겨찾기한 책을 작가마다 모음 (공동 작품은 공동 작가 묶음 하나로), 이름 가나다순
+  //  boothOnly: 부스 자체를 즐겨찾기한 부스들
+  function favAuthorGroups() {
+    const byAuthor = new Map();
+    favGroups().forEach((g) => g.works.forEach(({ key, i, w }) => {
+      const name = workAuthor(g.booth, w), k = norm(name);
+      if (!byAuthor.has(k)) byAuthor.set(k, { name, items: [] });
+      byAuthor.get(k).items.push({ no: g.no, key, i, w });
+    }));
+    return {
+      authors: [...byAuthor.values()].sort((a, b) => a.name.localeCompare(b.name, "ko")),
+      boothOnly: [...fav.booths].filter((no) => boothByNo.has(no)).sort((a, b) => a - b),
+    };
+  }
+
+  // 작가가 참여한 부스 표시 "05 · 08 · 59" (정확히 일치하는 이름이 없으면 책이 있는 부스들)
+  function authorWhere(name, nosFallback) {
+    const all = exactNameBooths(name).nos;
+    return (all.length ? all : nosFallback).map((n) => {
+      const b = boothByNo.get(n);
+      return b.special ? b.name : pad2(n);
+    }).join(" · ");
   }
 
   function renderFavPanel() {
@@ -846,18 +867,10 @@
       return;
     }
 
-    // 작가별: 즐겨찾기한 책을 작가마다 모음 (공동 작품은 공동 작가 묶음 하나로), 이름 가나다순
-    const byAuthor = new Map();
-    groups.forEach((g) => g.works.forEach(({ key, i, w }) => {
-      const name = workAuthor(g.booth, w), k = norm(name);
-      if (!byAuthor.has(k)) byAuthor.set(k, { name, items: [] });
-      byAuthor.get(k).items.push({ no: g.no, key, i, w });
-    }));
-    [...byAuthor.values()].sort((a, b) => a.name.localeCompare(b.name, "ko"))
-      .forEach(({ name, items }) => list.appendChild(favAuthorBox(name, items)));
+    const { authors, boothOnly } = favAuthorGroups();
+    authors.forEach(({ name, items }) => list.appendChild(favAuthorBox(name, items)));
 
-    // 책 없이 부스만 즐겨찾기한 것은 아래에 부스로
-    const boothOnly = [...fav.booths].filter((no) => boothByNo.has(no)).sort((a, b) => a - b);
+    // 부스 자체를 즐겨찾기한 것은 아래에 부스로
     if (boothOnly.length) {
       const h = document.createElement("div");
       h.className = "sb-label";
@@ -935,19 +948,45 @@
   }
 
   async function buildFavImage() {
-    const groups = favGroups();
+    // 칸 목록: 사이드바의 정렬(부스별/작가별)과 같게
+    //  { avatar: 이미지 경로|null, hue, initial, title, sub, star, books: [{ w, sub }] } 또는 { label }
+    const boothSection = (no, works) => {
+      const b = boothByNo.get(no);
+      return { avatar: b.avatar || null, hue: hueOf(no), initial: b.name.trim()[0] || "",
+               title: boothLabel(b), sub: authorText(b, 3), star: fav.booths.has(no),
+               books: works.map(({ w }) => ({ w, sub: w.author && w.author !== b.name ? w.author : "" })) };
+    };
+    let sections;
+    if (favSort === "author") {
+      const { authors, boothOnly } = favAuthorGroups();
+      sections = authors.map(({ name, items }) => {
+        const booths = [...new Set(items.map((x) => x.no))].map((n) => boothByNo.get(n));
+        const own = booths.find((b) => norm(b.name) === norm(name));
+        return { avatar: own ? own.avatar || null : null, hue: hueOf(own ? own.no : booths[0].no),
+                 initial: name.trim()[0] || "", title: name,
+                 sub: `참여 부스 ${authorWhere(name, booths.map((b) => b.no))}`, star: false,
+                 books: items.map(({ no, w }) => {
+                   const b = boothByNo.get(no);
+                   return { w, sub: b.special ? b.name : `${pad2(no)}번 부스` };
+                 }) };
+      });
+      if (boothOnly.length) sections.push({ label: "즐겨찾기한 부스" }, ...boothOnly.map((no) => boothSection(no, [])));
+    } else {
+      sections = favGroups().map((g) => boothSection(g.no, g.works));
+    }
+
     const W = 1080, PAD = 40, IW = W - PAD * 2, TOP = 96;   // TOP: 지도 위 여백
     const MAP_H = Math.round(IW * MAP.height / MAP.width);
-    const BOOTH_H = 104, BOOK_H = 156, GAP = 22;
+    const BOOTH_H = 104, BOOK_H = 156, GAP = 22, LABEL_H = 50;
     let H = TOP + MAP_H + 36;
-    groups.forEach((g) => { H += BOOTH_H + g.works.length * BOOK_H + 16 + GAP; });
+    sections.forEach((g) => { H += g.label ? LABEL_H : BOOTH_H + g.books.length * BOOK_H + 16 + GAP; });
     H += PAD - GAP;
 
     // 필요한 이미지 미리 불러오기
     const [mapIm, avatars, covers] = await Promise.all([
       mapImage(),
-      Promise.all(groups.map((g) => (g.booth.avatar ? loadImg(g.booth.avatar) : null))),
-      Promise.all(groups.map((g) => Promise.all(g.works.map(({ w }) => (w.cover ? loadImg(w.cover) : null))))),
+      Promise.all(sections.map((g) => (g.avatar ? loadImg(g.avatar) : null))),
+      Promise.all(sections.map((g) => Promise.all((g.books || []).map(({ w }) => (w.cover ? loadImg(w.cover) : null))))),
     ]);
 
     const cv = document.createElement("canvas");
@@ -973,34 +1012,39 @@
     };
 
     let y = TOP + MAP_H + 36;
-    groups.forEach((g, gi) => {
-      const boxH = BOOTH_H + g.works.length * BOOK_H + 16;
+    sections.forEach((g, gi) => {
+      if (g.label) {   // 작가별 보기의 "즐겨찾기한 부스" 제목
+        ctx.fillStyle = soft; ctx.font = F(700, 26);
+        ctx.fillText(g.label, PAD + 8, y + 30);
+        y += LABEL_H;
+        return;
+      }
+      const boxH = BOOTH_H + g.books.length * BOOK_H + 16;
       roundRect(ctx, PAD, y, IW, boxH, 22);
       ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.stroke();
 
-      // 부스 줄
+      // 머리 줄 (부스 또는 작가)
       const ax = PAD + 24, ay = y + 20, AS = 64;
       ctx.save(); ctx.beginPath(); ctx.arc(ax + AS / 2, ay + AS / 2, AS / 2, 0, Math.PI * 2); ctx.clip();
       if (avatars[gi]) ctx.drawImage(avatars[gi], ax, ay, AS, AS);
       else {   // 프로필 이미지가 없으면 화면과 같은 색 + 첫 글자
-        const hh = hueOf(g.no), gr = ctx.createLinearGradient(ax, ay, ax + AS, ay + AS);
+        const hh = g.hue, gr = ctx.createLinearGradient(ax, ay, ax + AS, ay + AS);
         gr.addColorStop(0, `hsl(${hh} 55% 78%)`); gr.addColorStop(1, `hsl(${(hh + 40) % 360} 45% 62%)`);
         ctx.fillStyle = gr; ctx.fillRect(ax, ay, AS, AS);
         ctx.fillStyle = "#fff"; ctx.font = F(700, 28); ctx.textAlign = "center";
-        ctx.fillText(g.booth.name.trim()[0] || "", ax + AS / 2, ay + AS / 2 + 10); ctx.textAlign = "left";
+        ctx.fillText(g.initial, ax + AS / 2, ay + AS / 2 + 10); ctx.textAlign = "left";
       }
       ctx.restore();
       const tx = ax + AS + 22, tw = IW - (tx - PAD) - 80;
-      const at = authorText(g.booth, 3);
       ctx.fillStyle = ink; ctx.font = F(700, 32);
-      ctx.fillText(fitText(ctx, boothLabel(g.booth), tw), tx, at ? ay + 30 : ay + 44);
-      if (at) { ctx.fillStyle = soft; ctx.font = F(500, 24); ctx.fillText(fitText(ctx, at, tw), tx, ay + 64); }
-      if (fav.booths.has(g.no)) star(PAD + IW - 44, ay + AS / 2, 18);
+      ctx.fillText(fitText(ctx, g.title, tw), tx, g.sub ? ay + 30 : ay + 44);
+      if (g.sub) { ctx.fillStyle = soft; ctx.font = F(500, 24); ctx.fillText(fitText(ctx, g.sub, tw), tx, ay + 64); }
+      if (g.star) star(PAD + IW - 44, ay + AS / 2, 18);
 
       // 책 줄
       let by = y + BOOTH_H;
-      g.works.forEach(({ w }, wi) => {
-        if (wi === 0) {   // 부스명 아래 구분선만 (사이드바와 같게 책 사이에는 선 없음)
+      g.books.forEach(({ w, sub }, wi) => {
+        if (wi === 0) {   // 머리 아래 구분선만 (사이드바와 같게 책 사이에는 선 없음)
           ctx.strokeStyle = line; ctx.lineWidth = 1.5;
           ctx.beginPath(); ctx.moveTo(PAD + 24, by); ctx.lineTo(PAD + IW - 24, by); ctx.stroke();
         }
@@ -1015,8 +1059,8 @@
         ctx.fillStyle = "#222"; ctx.font = F(600, 30);
         ctx.fillText(fitText(ctx, `<${w.title}>`, bw), bx, cy + 36);
         let ly = cy + 74;
-        if (w.author && w.author !== g.booth.name) {
-          ctx.fillStyle = soft; ctx.font = F(500, 24); ctx.fillText(fitText(ctx, w.author, bw), bx, ly); ly += 36;
+        if (sub) {
+          ctx.fillStyle = soft; ctx.font = F(500, 24); ctx.fillText(fitText(ctx, sub, bw), bx, ly); ly += 36;
         }
         if (w.price != null) { ctx.fillStyle = "#222"; ctx.font = F(700, 26); ctx.fillText(w.price === 0 ? "무료" : price(w.price), bx, ly); }
         star(PAD + IW - 44, cy + CH / 2, 16);
