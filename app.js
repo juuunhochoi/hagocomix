@@ -30,6 +30,11 @@
     favClose: $("#favClose"),
     favBackdrop: $("#favBackdrop"),
     favSave: $("#favSave"),
+    listBtn: $("#listBtn"),
+    listPanel: $("#listPanel"),
+    listBody: $("#listBody"),
+    listSort: $("#listSort"),
+    listClose: $("#listClose"),
   };
 
   /* =======================================================
@@ -169,6 +174,12 @@
       right: (b) => [b.x + b.w + GAP, b.y + b.h / 2, 90],
     };
     const marks = svgEl("g", { class: "marks", "aria-hidden": "true" }, svg);
+    // 작가 화면(작품 모두보기)에서 부스를 두르는 속이 빈 붉은 사각형
+    const FRAME_PAD = 6;
+    boothEls.forEach((b) => {
+      b.frame = svgEl("rect", { class: "sel-frame", x: b.x - FRAME_PAD, y: b.y - FRAME_PAD,
+                                width: b.w + FRAME_PAD * 2, height: b.h + FRAME_PAD * 2 }, marks);
+    });
     boothEls.forEach((b, no) => {
       const [ax, ay, rot] = ARROW_AT[aisleOf.get(no) || "up"](b);
       const c = svgEl("g", { class: "sel-arrow" }, marks);
@@ -397,7 +408,7 @@
   }   // 이름 검색 + 엔터로 한꺼번에 표시한 부스들
 
   function clearMulti() {
-    multiNos.forEach((n) => { markSelected(n, false); boothEls.get(n)?.g.classList.remove("multi"); });
+    multiNos.forEach((n) => { markSelected(n, false); boothEls.get(n)?.g.classList.remove("multi"); boothEls.get(n)?.frame?.classList.remove("on"); });
     multiNos = [];
   }
 
@@ -412,6 +423,7 @@
     multiNos = nos.slice();
     multiNos.forEach((n) => { markSelected(n, true); boothEls.get(n)?.g.classList.add("multi"); });   // multi: 즐겨찾기 부스도 연분홍
     if (name) {
+      multiNos.forEach((n) => boothEls.get(n)?.frame?.classList.add("on"));   // 작가 화면: 부스를 붉은 사각형으로 두름
       renderAuthorSheet(name, multiNos);
       setExpanded(!!(restore && restore.expanded));
       openSheet();
@@ -920,7 +932,7 @@
       .booth text{fill:${ink};font-size:21px;font-weight:600;text-anchor:middle;dominant-baseline:central;font-family:${font}}
       .booth.fav rect{fill:${favC}} .booth.fav text{fill:#6b3a17}
       .booth.zone rect{fill:transparent;stroke:none} .booth.zone.fav rect{fill:${favC};fill-opacity:.45}
-      .sel-arrow{display:none}`;
+      .sel-arrow,.sel-frame{display:none}`;
     const clone = els.svg.cloneNode(true);
     clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     clone.setAttribute("width", MAP.width);
@@ -1260,7 +1272,32 @@
     return esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + q.length)) + "</mark>" + esc(text.slice(i + q.length));
   }
 
-  let current = [];   // 현재 결과
+  // 작가 이름 검색: 같은 이름(정규화 기준)을 하나로 묶어 참여 부스 번호를 모음
+  const authorIndex = (() => {
+    const m = new Map();
+    for (const it of index) for (const a of it.authors) {
+      if (!m.has(a.n)) m.set(a.n, { name: a.name, n: a.n, cho: a.cho, nos: new Set() });
+      m.get(a.n).nos.add(it.booth.no);
+    }
+    // 작가 이름과 같은 이름의 부스도 그 작가의 부스로 봄
+    for (const it of index) if (m.has(it.name)) m.get(it.name).nos.add(it.booth.no);
+    return [...m.values()].map((a) => ({ ...a, nos: [...a.nos].sort((x, y) => x - y) }));
+  })();
+
+  function searchAuthors(raw) {
+    const q = norm(raw);
+    if (!q) return [];
+    const cho = isChoQuery(q);
+    const out = [];
+    for (const a of authorIndex) {
+      const f = cho ? a.cho : a.n;
+      const score = a.n === q ? 3 : f.startsWith(q) ? 2 : f.includes(q) ? 1 : 0;
+      if (score) out.push({ author: { name: a.name, nos: a.nos }, score });
+    }
+    return out.sort((x, y) => y.score - x.score || x.author.name.localeCompare(y.author.name, "ko"));
+  }
+
+  let current = [];   // 현재 결과 (왼쪽 작가 → 오른쪽 부스 순서)
   let active = -1;    // 키보드 선택 인덱스
 
   function renderResults() {
@@ -1268,14 +1305,11 @@
     const q = raw.trim();
     els.clear.hidden = !raw;
 
-    let list, mode;
+    let list, mode, authors = [];
     if (q) {
       list = search(q);
+      authors = searchAuthors(q);
       mode = "search";
-      // 작가 이름과 정확히 일치하면 맨 위에 "작가 프로필 · 작품 모두보기" 항목
-      const ex = exactNameBooths(q);
-      const soloSame = ex.nos.length === 1 && norm(boothByNo.get(ex.nos[0]).name) === norm(ex.name);
-      if (ex.nos.length && !soloSame) list = [{ author: ex }, ...list];
     } else if (document.activeElement === els.input) {
       list = BOOTHS.filter((b) => hasAnyFav(b.no)).map((b) => ({ booth: b }));
       mode = "fav";
@@ -1284,9 +1318,11 @@
       mode = "none";
     }
 
-    current = list;
-    active = list.length ? 0 : -1;
-    dimBooths(mode === "search" ? new Set(list.filter((r) => r.booth).map((r) => r.booth.no)) : null);
+    current = [...authors, ...list];
+    // 기본 강조: 작가 이름과 정확히 같으면 그 작가, 아니면 첫 부스
+    active = !current.length ? -1 : authors.length && (authors[0].score === 3 || !list.length) ? 0 : authors.length;
+    dimBooths(mode === "search" ? new Set(list.map((r) => r.booth.no)) : null);
+    els.results.classList.toggle("split", authors.length > 0);
 
     if (mode === "none" || (mode === "fav" && !list.length) || document.activeElement !== els.input) {
       els.results.hidden = true;
@@ -1298,7 +1334,7 @@
     els.results.hidden = false;
     els.input.setAttribute("aria-expanded", "true");
 
-    if (!list.length) {
+    if (!current.length) {
       els.results.innerHTML = `<li class="empty">'${esc(q)}'에 대한 검색 결과가 없습니다.</li>`;
       return;
     }
@@ -1310,7 +1346,27 @@
       head.textContent = "즐겨찾기한 부스";
       els.results.appendChild(head);
     }
-    list.forEach((r, i) => {
+
+    // 작가가 있으면 왼쪽(1/3) 작가 명단, 오른쪽(2/3) 부스 목록
+    let authorCol = els.results, boothCol = els.results;
+    if (authors.length) {
+      const mk = (cls, label) => {
+        const li = document.createElement("li");
+        li.className = "result-col " + cls;
+        const h = document.createElement("div");
+        h.className = "result-col-head";
+        h.textContent = label;
+        const ul = document.createElement("ul");
+        li.append(h, ul);
+        els.results.appendChild(li);
+        return ul;
+      };
+      authorCol = mk("col-authors", "작가");
+      boothCol = mk("col-booths", "부스");
+      if (!list.length) boothCol.innerHTML = `<li class="empty">일치하는 부스가 없습니다.</li>`;
+    }
+
+    current.forEach((r, i) => {
       if (r.author) {
         const { name, nos } = r.author;
         const li = document.createElement("li");
@@ -1321,13 +1377,13 @@
         paintAuthorAvatar(av, name, nos.map((n) => boothByNo.get(n)));
         const txt = document.createElement("div");
         txt.className = "result-text";
-        txt.innerHTML = `<div class="result-main">${esc(name)}</div>` +
+        txt.innerHTML = `<div class="result-main">${highlight(name, q)}</div>` +
           `<div class="result-sub">작품 모두보기 <span aria-hidden="true">›</span></div>`;
         li.append(av, txt);
         li.addEventListener("pointerdown", (e) => e.preventDefault());
         li.addEventListener("click", () => openAuthor(name, nos));
         li.addEventListener("pointerenter", () => setActive(i));
-        els.results.appendChild(li);
+        authorCol.appendChild(li);
         return;
       }
       const b = r.booth;
@@ -1349,8 +1405,11 @@
       li.addEventListener("pointerdown", (e) => e.preventDefault()); // 입력창 포커스 유지
       li.addEventListener("click", () => choose(b.no));
       li.addEventListener("pointerenter", () => setActive(i));
-      els.results.appendChild(li);
+      boothCol.appendChild(li);
     });
+    els.results.querySelectorAll(".result-col-head, .empty").forEach((el) =>
+      el.addEventListener("pointerdown", (e) => e.preventDefault()));
+    els.results.querySelector(".result.active")?.scrollIntoView({ block: "nearest" });
   }
 
   function setActive(i) {
@@ -1420,7 +1479,73 @@
     if (document.activeElement === els.input) els.input.blur();   // blur → renderResults 가 목록을 닫음
   }, true);
 
+  /* =======================================================
+   * 부스·작가 목록 사이드바 (오른쪽): 부스별 / 작가별 전체 목록
+   * ======================================================= */
+  const LIST_SORT_KEY = "bookfair-list-sort";
+  let listSort = "booth";
+  try { if (localStorage.getItem(LIST_SORT_KEY) === "author") listSort = "author"; } catch (_) {}
+
+  function listItem(paint, main, sub, onClick) {
+    const row = document.createElement("div");
+    row.className = "sb-item list-item";
+    const av = document.createElement("div");
+    av.className = "avatar";
+    paint(av);
+    const t = document.createElement("div");
+    t.className = "sb-text";
+    t.innerHTML = `<div class="sb-main">${esc(main)}</div>` + (sub ? `<div class="sb-sub">${esc(sub)}</div>` : "");
+    row.append(av, t);
+    row.addEventListener("click", onClick);   // 목록은 열어 둔 채로 이동
+    return row;
+  }
+
+  function renderListPanel() {
+    const body = els.listBody;
+    body.innerHTML = "";
+    els.listSort.querySelectorAll("button").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.sort === listSort)));
+    if (listSort === "booth") {
+      // 번호 순, 위탁판매 같은 특별 구역은 맨 아래
+      [...BOOTHS].sort((a, b) => (!!a.special - !!b.special) || a.no - b.no).forEach((b) => {
+        const row = listItem((av) => paintAvatar(av, b), boothLabel(b), authorText(b, 3),
+          () => { backTo = null; selectBooth(b.no); });
+        row.classList.toggle("fav", hasAnyFav(b.no));
+        body.appendChild(row);
+      });
+      return;
+    }
+    // 작가 가나다순. 누르면 작품 모두보기(작가 화면)
+    [...authorIndex].sort((a, b) => a.name.localeCompare(b.name, "ko")).forEach((a) => {
+      const where = a.nos.map((n) => { const b = boothByNo.get(n); return b.special ? b.name : pad2(n); }).join(" · ");
+      body.appendChild(listItem((av) => paintAuthorAvatar(av, a.name, a.nos.map((n) => boothByNo.get(n))),
+        a.name, `참여 부스 ${where}`, () => { backTo = null; selectMany(a.nos, a.name); }));
+    });
+  }
+
+  function setListSort(v) {
+    listSort = v;
+    try { localStorage.setItem(LIST_SORT_KEY, v); } catch (_) {}
+    renderListPanel();
+    els.listBody.scrollTop = 0;
+  }
+
+  function openListPanel() {
+    els.input.blur();
+    if (els.favPanel.classList.contains("open")) closeFavPanel();
+    renderListPanel();
+    els.listPanel.classList.add("open");
+    els.listPanel.setAttribute("aria-hidden", "false");
+  }
+  function closeListPanel() {
+    els.listPanel.classList.remove("open");
+    els.listPanel.setAttribute("aria-hidden", "true");
+  }
+  els.listBtn.addEventListener("click", () => (els.listPanel.classList.contains("open") ? closeListPanel() : openListPanel()));
+  els.listClose.addEventListener("click", closeListPanel);
+  els.listSort.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => setListSort(btn.dataset.sort)));
+
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && els.listPanel.classList.contains("open")) { closeListPanel(); return; }
     if (e.key === "Escape" && els.favPanel.classList.contains("open")) { closeFavPanel(); return; }
     if (e.key === "Escape" && document.activeElement !== els.input && selectedNo != null) deselect();
     if (e.key === "/" && document.activeElement !== els.input) { e.preventDefault(); els.input.focus(); }
