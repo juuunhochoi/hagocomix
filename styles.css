@@ -519,10 +519,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .sb-head h2 { margin: 0; font-size: 17px; }
 .sb-close {
-  border: 0; background: var(--chip);
-  width: 28px; height: 28px; border-radius: 50%;
-  font-size: 18px; line-height: 26px; padding: 0;
+  flex: none;
+  border: 0; background: none;
+  width: 32px; height: 32px; border-radius: 50%; padding: 0;
+  display: grid; place-items: center;
 }
+.sb-close:active { background: var(--chip); }
+.sb-close svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 2.4;
+  stroke-linecap: round; stroke-linejoin: round; }
+/* 목록 사이드바: < 버튼을 제목 왼쪽에 */
+.sb-head.list-head { justify-content: flex-start; gap: 4px; }
+.sb-head.list-head .sb-close { margin-left: -6px; }
 /* 즐겨찾기 정렬 버튼 (부스별 / 작가별) */
 .sb-sort { flex: none; display: flex; gap: 4px; margin: 10px 16px 2px; padding: 3px;
   background: var(--chip); border-radius: 999px; }

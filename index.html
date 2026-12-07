@@ -45,24 +45,28 @@
   <aside class="sidebar" id="favPanel" aria-hidden="true" aria-label="즐겨찾기">
     <div class="sb-head">
       <button type="button" class="sb-save" id="favSave">사진으로 내려받기</button>
-      <button type="button" class="sb-close" id="favClose" aria-label="닫기">×</button>
+      <button type="button" class="sb-close" id="favClose" aria-label="닫기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
     </div>
     <div class="sb-sort" id="favSort" role="group" aria-label="정렬">
-      <button type="button" data-sort="author" aria-pressed="false">작가별</button>
       <button type="button" data-sort="booth" aria-pressed="true">부스별</button>
+      <button type="button" data-sort="author" aria-pressed="false">작가별</button>
     </div>
     <div class="sb-body" id="favList"></div>
   </aside>
 
   <!-- 부스·작가 목록 사이드바 (오른쪽): 배경을 어둡게 하지 않고, 켜 둔 채 지도를 계속 쓸 수 있음 -->
   <aside class="sidebar right" id="listPanel" aria-hidden="true" aria-label="부스·작가 목록">
-    <div class="sb-head">
+    <div class="sb-head list-head">
+      <button type="button" class="sb-close" id="listClose" aria-label="닫기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
       <h2>전체 목록</h2>
-      <button type="button" class="sb-close" id="listClose" aria-label="닫기">×</button>
     </div>
     <div class="sb-sort" id="listSort" role="group" aria-label="보기">
-      <button type="button" data-sort="author" aria-pressed="false">작가별</button>
       <button type="button" data-sort="booth" aria-pressed="true">부스별</button>
+      <button type="button" data-sort="author" aria-pressed="false">작가별</button>
     </div>
     <div class="sb-body" id="listBody"></div>
   </aside>

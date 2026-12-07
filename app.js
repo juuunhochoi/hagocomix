@@ -1312,24 +1312,27 @@
       authors = searchAuthors(q);
       mode = "search";
     } else if (document.activeElement === els.input) {
-      list = BOOTHS.filter((b) => hasAnyFav(b.no)).map((b) => ({ booth: b }));
-      mode = "fav";
+      // 검색어 없이 검색창만 눌렀을 때: 전체 부스(번호 순, 특별 구역은 맨 아래) / 전체 작가(가나다순)
+      list = [...BOOTHS].sort((a, b) => (!!a.special - !!b.special) || a.no - b.no).map((b) => ({ booth: b }));
+      authors = [...authorIndex].sort((a, b) => a.name.localeCompare(b.name, "ko"))
+        .map((a) => ({ author: { name: a.name, nos: a.nos } }));
+      mode = "all";
     } else {
       list = [];
       mode = "none";
     }
 
     // 검색 결과는 "작가별" / "부스별" 버튼으로 나눠 봄.
-    // 처음엔 자동 선택(작가 이름과 정확히 같으면 작가별, 아니면 부스별), 버튼을 누르면 검색어를 지울 때까지 유지
-    if (!q) searchTab = null;
-    const tab = mode !== "search" ? "booth"
-      : searchTab || (authors.length && (authors[0].score === 3 || !list.length) ? "author" : "booth");
+    // 검색창을 누르기만 해도 버튼이 보임. 처음엔 자동 선택(작가 이름과 정확히 같으면 작가별, 아니면 부스별),
+    // 버튼을 누르면 검색창을 닫을 때까지 유지
+    if (mode === "none") searchTab = null;
+    const tab = searchTab || (mode === "search" && authors.length && (authors[0].score === 3 || !list.length) ? "author" : "booth");
     current = tab === "author" ? authors : list;
     active = current.length ? 0 : -1;
     dimBooths(mode !== "search" ? null
       : new Set(tab === "author" ? authors.flatMap((r) => r.author.nos) : list.map((r) => r.booth.no)));
 
-    if (mode === "none" || (mode === "fav" && !list.length) || document.activeElement !== els.input) {
+    if (mode === "none" || document.activeElement !== els.input) {
       els.results.hidden = true;
       els.results.innerHTML = "";
       els.input.setAttribute("aria-expanded", "false");
@@ -1345,19 +1348,12 @@
     }
 
     els.results.innerHTML = "";
-    if (mode === "fav") {
-      const head = document.createElement("li");
-      head.className = "empty";
-      head.textContent = "즐겨찾기한 부스";
-      els.results.appendChild(head);
-    }
-
-    if (mode === "search") {
+    {
       const bar = document.createElement("li");
       bar.className = "result-tabs";
       bar.setAttribute("role", "group");
       bar.setAttribute("aria-label", "검색 결과 보기");
-      [["author", "작가별", authors.length], ["booth", "부스별", list.length]].forEach(([key, label, n]) => {
+      [["booth", "부스별", list.length], ["author", "작가별", authors.length]].forEach(([key, label, n]) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.setAttribute("aria-pressed", String(tab === key));
@@ -1554,6 +1550,12 @@
   }
   els.listBtn.addEventListener("click", () => (els.listPanel.classList.contains("open") ? closeListPanel() : openListPanel()));
   els.listClose.addEventListener("click", closeListPanel);
+  // 모바일: 목록 바깥을 터치하면 목록을 닫음 (터치한 동작은 그대로 진행)
+  document.addEventListener("pointerdown", (e) => {
+    if (!els.listPanel.classList.contains("open") || !matchMedia("(max-width: 699px)").matches) return;
+    if (e.target.closest("#listPanel, #listBtn")) return;
+    closeListPanel();
+  }, true);
   els.listSort.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => setListSort(btn.dataset.sort)));
 
   document.addEventListener("keydown", (e) => {
