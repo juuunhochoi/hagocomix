@@ -207,7 +207,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   left: 0; top: 0;
   transform-origin: 0 0;
 }
-.map-inner.animate { transition: transform .45s cubic-bezier(.22, .8, .3, 1); }
+.map-inner.animate { transition: transform .55s cubic-bezier(.22, .8, .3, 1); }
 
 #map { display: block; overflow: visible; }
 
