@@ -1496,7 +1496,11 @@
     t.className = "sb-text";
     t.innerHTML = `<div class="sb-main">${esc(main)}</div>` + (sub ? `<div class="sb-sub">${esc(sub)}</div>` : "");
     row.append(av, t);
-    row.addEventListener("click", onClick);   // 목록은 열어 둔 채로 이동
+    // 넓은 화면은 목록을 열어 둔 채로 이동, 모바일은 화면이 좁으니 목록을 닫고 이동
+    row.addEventListener("click", () => {
+      if (matchMedia("(max-width: 699px)").matches) closeListPanel();
+      onClick();
+    });
     return row;
   }
 

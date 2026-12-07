@@ -527,7 +527,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   transform: translateX(105%);
 }
 .sidebar.right.open { transform: translateX(0); }
-.list-item { border-bottom: 1px solid var(--line); border-radius: 0; }
+.sb-item.list-item { border-bottom: 1px solid var(--line); border-radius: 0; }   /* 구분선 끝이 둥글지 않게 */
 .list-item.fav .sb-main::after { content: " ★"; color: var(--fav); }
 .sb-head {
   flex: none;
