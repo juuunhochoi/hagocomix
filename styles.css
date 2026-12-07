@@ -93,7 +93,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   margin: 24px auto 0;
   padding: 0;
   /* 화면 아래로 넘치지 않도록: 화면 높이 - 검색창 영역 */
-  max-height: calc(100dvh - 190px - env(safe-area-inset-top));
+  max-height: max(160px, calc(50dvh - 130px - env(safe-area-inset-top)));   /* 검색 패널 전체가 화면 높이의 절반을 넘지 않게 (검색창 영역 ≈ 130px) */
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
