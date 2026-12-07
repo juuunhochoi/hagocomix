@@ -1105,7 +1105,11 @@
       const touch = matchMedia("(hover: none) and (pointer: coarse)").matches;
       if (IN_APP) { showImageOverlay(blob); return; }
       if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+        try {
+          await navigator.share({ files: [file] });
+          toast("사진을 저장했어요");   // 공유 시트에서 저장(또는 공유)을 마친 경우. 취소하면 알림 없음
+          return;
+        } catch (e) { if (e && e.name === "AbortError") return; }
       }
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -1118,6 +1122,22 @@
       els.favSave.disabled = !(fav.booths.size + fav.works.size);
       els.favSave.classList.remove("busy");
     }
+  }
+
+  // 화면 아래에 잠깐 떴다 사라지는 알림
+  let toastTimer;
+  function toast(msg) {
+    let el = document.querySelector(".toast");
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "toast";
+      el.setAttribute("role", "status");
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    requestAnimationFrame(() => el.classList.add("show"));
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
   }
 
   // 앱 안 브라우저(인스타그램 등)는 파일 다운로드가 막혀 있어 이미지를 띄워 길게 눌러 저장하게 함
