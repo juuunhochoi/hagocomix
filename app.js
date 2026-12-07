@@ -1297,7 +1297,8 @@
     return out.sort((x, y) => y.score - x.score || x.author.name.localeCompare(y.author.name, "ko"));
   }
 
-  let current = [];   // 현재 결과 (왼쪽 작가 → 오른쪽 부스 순서)
+  let current = [];   // 현재 보이는 결과 (작가별 또는 부스별)
+  let searchTab = null;   // 검색 결과 보기: null(자동) / "author" / "booth"
   let active = -1;    // 키보드 선택 인덱스
 
   function renderResults() {
@@ -1318,11 +1319,15 @@
       mode = "none";
     }
 
-    current = [...authors, ...list];
-    // 기본 강조: 작가 이름과 정확히 같으면 그 작가, 아니면 첫 부스
-    active = !current.length ? -1 : authors.length && (authors[0].score === 3 || !list.length) ? 0 : authors.length;
-    dimBooths(mode === "search" ? new Set(list.map((r) => r.booth.no)) : null);
-    els.results.classList.toggle("split", authors.length > 0);
+    // 검색 결과는 "작가별" / "부스별" 버튼으로 나눠 봄.
+    // 처음엔 자동 선택(작가 이름과 정확히 같으면 작가별, 아니면 부스별), 버튼을 누르면 검색어를 지울 때까지 유지
+    if (!q) searchTab = null;
+    const tab = mode !== "search" ? "booth"
+      : searchTab || (authors.length && (authors[0].score === 3 || !list.length) ? "author" : "booth");
+    current = tab === "author" ? authors : list;
+    active = current.length ? 0 : -1;
+    dimBooths(mode !== "search" ? null
+      : new Set(tab === "author" ? authors.flatMap((r) => r.author.nos) : list.map((r) => r.booth.no)));
 
     if (mode === "none" || (mode === "fav" && !list.length) || document.activeElement !== els.input) {
       els.results.hidden = true;
@@ -1334,7 +1339,7 @@
     els.results.hidden = false;
     els.input.setAttribute("aria-expanded", "true");
 
-    if (!current.length) {
+    if (mode === "search" && !authors.length && !list.length) {
       els.results.innerHTML = `<li class="empty">'${esc(q)}'에 대한 검색 결과가 없습니다.</li>`;
       return;
     }
@@ -1347,25 +1352,30 @@
       els.results.appendChild(head);
     }
 
-    // 작가가 있으면 왼쪽(1/3) 작가 명단, 오른쪽(2/3) 부스 목록
-    let authorCol = els.results, boothCol = els.results;
-    if (authors.length) {
-      const mk = (cls, label) => {
+    if (mode === "search") {
+      const bar = document.createElement("li");
+      bar.className = "result-tabs";
+      bar.setAttribute("role", "group");
+      bar.setAttribute("aria-label", "검색 결과 보기");
+      [["author", "작가별", authors.length], ["booth", "부스별", list.length]].forEach(([key, label, n]) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("aria-pressed", String(tab === key));
+        btn.innerHTML = `${label} <span class="count">${n}</span>`;
+        btn.addEventListener("click", () => { searchTab = key; renderResults(); els.results.scrollTop = 0; });
+        bar.appendChild(btn);
+      });
+      bar.addEventListener("pointerdown", (e) => e.preventDefault());   // 입력창 포커스 유지
+      els.results.appendChild(bar);
+      if (!current.length) {
         const li = document.createElement("li");
-        li.className = "result-col " + cls;
-        const h = document.createElement("div");
-        h.className = "result-col-head";
-        h.textContent = label;
-        const ul = document.createElement("ul");
-        li.append(h, ul);
+        li.className = "empty";
+        li.textContent = tab === "author" ? "일치하는 작가가 없습니다." : "일치하는 부스가 없습니다.";
+        li.addEventListener("pointerdown", (e) => e.preventDefault());
         els.results.appendChild(li);
-        return ul;
-      };
-      authorCol = mk("col-authors", "작가");
-      boothCol = mk("col-booths", "부스");
-      if (!list.length) boothCol.innerHTML = `<li class="empty">일치하는 부스가 없습니다.</li>`;
+        return;
+      }
     }
-
     current.forEach((r, i) => {
       if (r.author) {
         const { name, nos } = r.author;
@@ -1383,7 +1393,7 @@
         li.addEventListener("pointerdown", (e) => e.preventDefault());
         li.addEventListener("click", () => openAuthor(name, nos));
         li.addEventListener("pointerenter", () => setActive(i));
-        authorCol.appendChild(li);
+        els.results.appendChild(li);
         return;
       }
       const b = r.booth;
@@ -1405,10 +1415,8 @@
       li.addEventListener("pointerdown", (e) => e.preventDefault()); // 입력창 포커스 유지
       li.addEventListener("click", () => choose(b.no));
       li.addEventListener("pointerenter", () => setActive(i));
-      boothCol.appendChild(li);
+      els.results.appendChild(li);
     });
-    els.results.querySelectorAll(".result-col-head, .empty").forEach((el) =>
-      el.addEventListener("pointerdown", (e) => e.preventDefault()));
     els.results.querySelector(".result.active")?.scrollIntoView({ block: "nearest" });
   }
 

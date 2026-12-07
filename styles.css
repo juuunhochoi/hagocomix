@@ -33,8 +33,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   inset: 0 0 auto 0;
   z-index: 30;
   background: #fff;
-  border-radius: 0 0 22px 22px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow);   /* 아래 모서리는 둥글지 않게 */
   padding: calc(env(safe-area-inset-top) + 42px) 16px 24px;
 }
 
@@ -133,38 +132,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .author-result .result-main { font-weight: 700; }
 .author-result .result-sub { color: var(--ink); font-weight: 600; }
 
-/* 검색 결과 나누기: 왼쪽 작가 명단(기존 1/3의 2/3 = 2/9), 오른쪽 부스 목록 */
-.results.split {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 7fr);
-  column-gap: 10px;
-  overflow: hidden;
+/* 검색 결과 보기 버튼 (작가별 / 부스별) */
+.result-tabs {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; gap: 4px;
+  margin: 8px 0 4px; padding: 3px;
+  background: var(--chip); border-radius: 999px;
 }
-.result-col { min-width: 0; display: flex; flex-direction: column; }
-.result-col.col-booths { border-left: 1px solid var(--line); padding-left: 10px; }
-.result-col-head {
-  padding: 8px 6px 4px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--ink-soft);
+.result-tabs button {
+  flex: 1; border: 0; border-radius: 999px; padding: 6px 0; background: none;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-soft); cursor: pointer;
 }
-.result-col > ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: calc(100dvh - 190px - 30px - env(safe-area-inset-top));
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-}
-.result-col > ul::-webkit-scrollbar { display: none; }
-.col-authors .result { gap: 8px; padding: 3px 4px; }
-.col-authors .result .avatar { width: 30px; height: 30px; }
-.col-authors .result-sub { font-size: 11px; }
-@media (min-width: 720px) {
-  .results.split { max-width: 760px; }
-}
+.result-tabs button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(87, 92, 158, .18); }
+.result-tabs .count { font-size: 11.5px; font-weight: 500; opacity: .8; }
 
 .empty {
   padding: 18px 4px;
