@@ -288,6 +288,10 @@
   // 포인터 처리
   const pointers = new Map();
   let gesture = null;
+  // 모바일: 검색창이나 목록 사이드바를 닫으려고 지도를 터치한 경우 그 터치는 닫기만 함 (부스 열기/선택 해제 안 함)
+  const isMobile = () => matchMedia("(max-width: 699px)").matches;
+  let swallowMapTap = false;
+  document.addEventListener("pointerdown", () => { swallowMapTap = false; });   // 지도 처리 뒤(버블)에서 초기화
 
   els.viewport.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
@@ -302,6 +306,7 @@
         vx: view.x, vy: view.y,
         moved: false,
         target: e.target.closest(".booth"),
+        noTap: swallowMapTap,
       };
     } else if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
@@ -346,7 +351,7 @@
     pointers.delete(e.pointerId);
     els.viewport.classList.remove("dragging");
 
-    if (gesture && gesture.type === "pan" && !gesture.moved && e.type === "pointerup") {
+    if (gesture && gesture.type === "pan" && !gesture.moved && !gesture.noTap && e.type === "pointerup") {
       // 탭: 부스 선택 또는 선택 해제
       if (gesture.target) selectBooth(Number(gesture.target.dataset.no));
       else deselect();
@@ -367,20 +372,17 @@
     if (e.ctrlKey || e.metaKey) {
       // 트랙패드 핀치 (브라우저가 ctrlKey로 전달)
       zoomAt(e.clientX, e.clientY, view.s * Math.exp(-e.deltaY * 0.01));
-    } else if (e.deltaMode !== 0 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 50)) {
-      // 마우스 휠: 확대/축소
-      zoomAt(e.clientX, e.clientY, view.s * Math.exp(-e.deltaY * 0.0018));
+    } else if (e.deltaY !== 0) {
+      // 휠 스크롤(위/아래)은 항상 확대/축소. 줄·페이지 단위 휠은 픽셀로 환산
+      const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? vh() : 1);
+      zoomAt(e.clientX, e.clientY, view.s * Math.exp(-dy * 0.0018));
     } else {
-      // 트랙패드 두 손가락 스크롤: 이동
+      // 가로 스크롤만 있으면 좌우 이동
       view.x -= e.deltaX;
-      view.y -= e.deltaY;
       applyView();
     }
   }, { passive: false });
 
-  $("#zoomIn").addEventListener("click", () => zoomAt(vw() / 2, (headerH() + vh() - sheetH()) / 2, view.s * 1.4, true));
-  $("#zoomOut").addEventListener("click", () => zoomAt(vw() / 2, (headerH() + vh() - sheetH()) / 2, view.s / 1.4, true));
-  $("#zoomFit").addEventListener("click", () => fitView(true));
 
   let resizeTimer;
   window.addEventListener("resize", () => {
@@ -1480,7 +1482,10 @@
   // 지도는 포인터 캡처를 써서 탭해도 입력창 포커스가 풀리지 않으므로 직접 처리.
   document.addEventListener("pointerdown", (e) => {
     if (e.target.closest(".search-box, #results")) return;
-    if (document.activeElement === els.input) els.input.blur();   // blur → renderResults 가 목록을 닫음
+    if (document.activeElement === els.input) {
+      if (isMobile()) swallowMapTap = true;
+      els.input.blur();   // blur → renderResults 가 목록을 닫음
+    }
   }, true);
 
   /* =======================================================
@@ -1550,10 +1555,11 @@
   }
   els.listBtn.addEventListener("click", () => (els.listPanel.classList.contains("open") ? closeListPanel() : openListPanel()));
   els.listClose.addEventListener("click", closeListPanel);
-  // 모바일: 목록 바깥을 터치하면 목록을 닫음 (터치한 동작은 그대로 진행)
+  // 모바일: 목록 바깥을 터치하면 목록을 닫음 (지도를 터치했으면 닫기만 하고 부스는 열지 않음)
   document.addEventListener("pointerdown", (e) => {
-    if (!els.listPanel.classList.contains("open") || !matchMedia("(max-width: 699px)").matches) return;
+    if (!els.listPanel.classList.contains("open") || !isMobile()) return;
     if (e.target.closest("#listPanel, #listBtn")) return;
+    swallowMapTap = true;
     closeListPanel();
   }, true);
   els.listSort.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => setListSort(btn.dataset.sort)));

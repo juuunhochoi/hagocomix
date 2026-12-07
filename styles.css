@@ -240,30 +240,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes mark-in { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 #map .booth.dim { opacity: .35; }
 
-/* ───────────── 지도 컨트롤 ───────────── */
-.map-controls {
-  position: fixed;
-  right: 14px;
-  bottom: calc(env(safe-area-inset-bottom) + 18px);
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-/* 터치 기기(모바일·태블릿)는 손가락으로 확대/축소하므로 버튼 숨김 */
-@media (hover: none) and (pointer: coarse) {
-  .map-controls { display: none; }
-}
-.map-controls button {
-  width: 38px; height: 38px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fff;
-  box-shadow: var(--shadow);
-  font-size: 18px;
-  line-height: 1;
-}
-
 /* ───────────── 하단 시트 ───────────── */
 .sheet {
   position: fixed;
