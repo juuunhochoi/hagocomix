@@ -102,6 +102,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .results::-webkit-scrollbar { display: none; }
 
+/* 모바일: 검색 바 높이를 약 75%로 (106px → 80px, 안전 영역 제외) */
+@media (max-width: 699px) {
+  .search-panel { padding: calc(env(safe-area-inset-top) + 24px) 16px 16px; }
+  .results { margin-top: 16px; max-height: max(160px, calc(50dvh - 96px - env(safe-area-inset-top))); }
+}
+
 .result {
   display: flex;
   align-items: center;
