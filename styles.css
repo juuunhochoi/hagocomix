@@ -33,7 +33,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   inset: 0 0 auto 0;
   z-index: 30;
   background: #fff;
-  box-shadow: var(--shadow);   /* 아래 모서리는 둥글지 않게 */
+  box-shadow: var(--shadow);
   padding: calc(env(safe-area-inset-top) + 42px) 16px 24px;
 }
 
@@ -87,25 +87,32 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 0;
 }
 
+/* 검색 결과 머리 (구분선 + 부스별/작가별 버튼): 결과 목록과 따로 있어 스크롤해도 움직이지 않음 */
+.result-head {
+  max-width: 520px;
+  margin: 24px auto 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
 .results {
   list-style: none;
   max-width: 520px;
-  margin: 24px auto 0;
+  margin: 4px auto 0;
   padding: 0;
-  /* 화면 아래로 넘치지 않도록: 화면 높이 - 검색창 영역 */
-  max-height: max(160px, calc(50dvh - 130px - env(safe-area-inset-top)));   /* 검색 패널 전체가 화면 높이의 절반을 넘지 않게 (검색창 영역 ≈ 130px) */
+  /* 검색 패널 전체가 화면 높이의 절반을 넘지 않게 (검색창 + 버튼 영역 ≈ 178px) */
+  max-height: max(160px, calc(50dvh - 178px - env(safe-area-inset-top)));
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  border-top: 1px solid var(--line);
 }
 .results::-webkit-scrollbar { display: none; }
 
 /* 모바일: 검색 바 높이를 약 75%로 (106px → 80px, 안전 영역 제외) */
 @media (max-width: 699px) {
   .search-panel { padding: calc(env(safe-area-inset-top) + 24px) 16px 16px; }
-  .results { margin-top: 16px; max-height: max(160px, calc(50dvh - 96px - env(safe-area-inset-top))); }
+  .result-head { margin-top: 16px; }
+  .results { max-height: max(160px, calc(50dvh - 144px - env(safe-area-inset-top))); }
 }
 
 .result {
@@ -129,27 +136,23 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .result .avatar { width: 38px; height: 38px; }
 .result-text { min-width: 0; flex: 1; }
-.result-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.result-main { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.result-main, .result-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .result-sub { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
 .result mark { background: none; color: inherit; font-weight: 700; }
 .result.fav .result-main::after { content: " ★"; color: var(--fav); }
-.author-result { border-bottom: 1px solid var(--line); }
 .author-result .result-main { font-weight: 700; }
 .author-result .result-sub { color: var(--ink); font-weight: 600; }
 
-/* 검색 결과 보기 버튼 (작가별 / 부스별) */
-.result-tabs {
-  position: sticky; top: 0; z-index: 1;
-  display: flex; gap: 4px;
-  margin: 8px 0 4px; padding: 3px;
-  background: var(--chip); border-radius: 999px;
-}
-.result-tabs button {
+/* 부스별 / 작가별 버튼 (검색 결과·사이드바 공통) */
+.result-tabs, .sb-sort { display: flex; gap: 4px; padding: 3px; background: var(--chip); border-radius: 999px; }
+.result-tabs button, .sb-sort button {
   flex: 1; border: 0; border-radius: 999px; padding: 6px 0; background: none;
   font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-soft); cursor: pointer;
 }
-.result-tabs button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(87, 92, 158, .18); }
+.result-tabs button[aria-pressed="true"], .sb-sort button[aria-pressed="true"] {
+  background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(87, 92, 158, .18);
+}
+.sb-sort { flex: none; margin: 10px 16px 2px; }
 .result-tabs .count { font-size: 11.5px; font-weight: 500; opacity: .8; }
 
 .empty {
@@ -235,7 +238,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #map .sel-arrow.on { display: block; }
 #map .sel-arrow path { fill: var(--select-mark, #E5322D); transform-box: view-box; transform-origin: 0 0; }
 #map .booth.selected:not(.fav) rect { fill: var(--select-fill, #FFE1E6); }
-/* 이름 검색 + 엔터로 여러 부스를 표시할 때는 즐겨찾기 부스도 연분홍 */
+/* 작가 화면에서 여러 부스를 표시할 때는 즐겨찾기 부스도 연분홍 */
 #map .booth.selected.multi rect { fill: var(--select-fill, #FFE1E6); }
 #map .booth.selected.multi text { fill: var(--map-ink); }
 #map .sel-arrow.on path { animation: mark-in .18s ease-out; }
@@ -266,7 +269,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sheet.open { transform: translateY(0); }
 .sheet.compact { height: auto; }
 .sheet.expanded { height: var(--sheet-max); }   /* 높이만 늘어나고 너비는 그대로 */
-.sheet-handle span { transition: width .2s; }
 .sheet.expanded .sheet-handle span { width: 48px; }
 .sheet.compact .sheet-head { border-bottom: 0; padding-bottom: 6px; }
 .sheet.compact .works { display: none; }
@@ -293,6 +295,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   width: 36px; height: 4px;
   border-radius: 2px;
   background: var(--line);
+  transition: width .2s;
 }
 
 .sheet-head {
@@ -427,7 +430,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   :root { --sheet-h: min(42vh, 360px); }
 }
 
-/* ───────────── 검색창 옆 즐겨찾기 버튼 ───────────── */
+/* ───────────── 검색창 줄 (즐겨찾기 · 목록 버튼) ───────────── */
 .search-row {
   display: flex;
   align-items: center;
@@ -443,7 +446,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: none;
 }
 .fav-btn svg { width: 24px; height: 24px; }
-/* 검색창 오른쪽 목록 버튼 */
 .list-btn {
   flex: none;
   width: 40px; height: 40px;
@@ -456,7 +458,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .list-btn circle { fill: var(--ink); }
 .list-btn:active svg { transform: scale(.88); }
 
-/* ───────────── 즐겨찾기 사이드바 ───────────── */
+/* ───────────── 사이드바 (왼쪽: 즐겨찾기, 오른쪽: 목록) ───────────── */
 .sb-backdrop {
   position: fixed;
   inset: 0;
@@ -512,12 +514,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* 목록 사이드바: < 버튼을 제목 왼쪽에 */
 .sb-head.list-head { justify-content: flex-start; gap: 4px; }
 .sb-head.list-head .sb-close { margin-left: -6px; }
-/* 즐겨찾기 정렬 버튼 (부스별 / 작가별) */
-.sb-sort { flex: none; display: flex; gap: 4px; margin: 10px 16px 2px; padding: 3px;
-  background: var(--chip); border-radius: 999px; }
-.sb-sort button { flex: 1; border: 0; border-radius: 999px; padding: 6px 0; background: none;
-  font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-soft); cursor: pointer; }
-.sb-sort button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(87, 92, 158, .18); }
 .sb-label { margin: 18px 4px 0; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
 .sb-body {
   flex: 1;
@@ -535,13 +531,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sb-booth .sb-item:last-child { border-bottom: 0; }
 /* 부스명 아래 구분선: 둥근 끝 없이 직선 (내려받은 사진과 같은 모양) */
 .sb-booth > .sb-item:first-child { border-radius: 0; margin: 0 6px; padding: 10px 0; }
-.sb-booth .sb-item.book { padding-left: 14px; border-bottom: 0; }   /* 같은 부스 안의 책은 구분선 없이 */
-/* 담은 책: 부스 정보보다 한 단계 약하게, 조금 안쪽으로 (별 위치는 그대로라 세로 정렬 유지) */
-.sb-booth .sb-item.book { padding-left: 26px; gap: 10px; padding-top: 8px; padding-bottom: 8px; }
+/* 담은 책: 부스 정보보다 한 단계 약하게, 책 사이에는 구분선 없이 */
+.sb-booth .sb-item.book { gap: 10px; padding: 8px 6px 8px 12px; border-bottom: 0; }
 .sb-booth .sb-item.book:nth-child(2) { margin-top: 6px; }   /* 부스명 구분선과 첫 책 사이 */
 .sb-item.book .sb-cover { width: 34px; height: 48px; }
 /* 샀어요 체크박스 */
-.sb-booth .sb-item.book { padding-left: 12px; }
 .bought { position: relative; flex: none; width: 28px; height: 28px; display: grid; place-items: center; cursor: pointer; }
 .bought input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .bought span { width: 20px; height: 20px; border: 2px solid var(--ink-soft); border-radius: 6px; background: #fff;
