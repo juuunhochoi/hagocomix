@@ -207,39 +207,6 @@
   const vw = () => els.viewport.clientWidth;
   const vh = () => els.viewport.clientHeight;
   const headerH = () => els.panel.getBoundingClientRect().height;
-
-  // 모바일(좁은 화면)은 검색 바가 화면 아래에 고정됨
-  const mqMobile = matchMedia("(max-width: 699px)");
-  const barAtBottom = () => mqMobile.matches;
-  // 화면 위쪽 안전 영역(노치) 높이
-  const safeProbe = document.createElement("div");
-  safeProbe.style.cssText = "position:fixed;top:0;left:0;width:0;visibility:hidden;pointer-events:none;height:env(safe-area-inset-top)";
-  document.body.appendChild(safeProbe);
-  const safeTop = () => safeProbe.offsetHeight;
-  // 아래 검색 바 높이 (결과 목록이 닫혀 있을 때 잰 값)
-  let barH = 0;
-  function measureBar() {
-    if (!els.results.hidden) return;
-    barH = barAtBottom() ? els.panel.offsetHeight : 0;
-    document.documentElement.style.setProperty("--bar-h", `${barH}px`);
-  }
-  const barBottom = () => (barAtBottom() ? barH : 0);
-  // 지도에서 가려지지 않는 위/아래 경계
-  const topInset = () => (barAtBottom() ? safeTop() + 8 : headerH());
-  const bottomEdge = () => vh() - barBottom() - sheetH();
-
-  // 모바일 키보드가 올라오면 아래 검색 바도 키보드 위로 올림
-  function syncKeyboard() {
-    const vv = window.visualViewport;
-    const h = vv ? vv.height : window.innerHeight;
-    const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
-    document.documentElement.style.setProperty("--kb", `${barAtBottom() ? kb : 0}px`);
-    document.documentElement.style.setProperty("--vvh", `${h}px`);
-  }
-  if (window.visualViewport) {
-    visualViewport.addEventListener("resize", syncKeyboard);
-    visualViewport.addEventListener("scroll", syncKeyboard);
-  }
   const sheetH = () => (els.sheet.classList.contains("open") ? els.sheet.getBoundingClientRect().height : 0);
   const minScale = () => fitScale * 0.8;
   const maxScale = () => Math.max(fitScale * 6, 2.5);
@@ -267,24 +234,24 @@
     applyView(animate);
   }
 
-  // 지도 전체가 검색 바에 가리지 않는 영역에 들어오는 배율
+  // 지도 전체가 검색창 아래 영역에 들어오는 배율
   function computeFit() {
-    const top = topInset();
-    return Math.min((vw() - 16) / MAP.width, (vh() - barBottom() - top - 16) / MAP.height);
+    const top = headerH();
+    return Math.min((vw() - 16) / MAP.width, (vh() - top - 16) / MAP.height);
   }
 
   function fitView(animate = false, initial = false) {
     fitScale = computeFit();
-    const top = topInset(), avail = vh() - barBottom() - top;
+    const top = headerH();
     if (initial && vw() < 700) {
       // 세로 모바일 첫 화면: 전체를 넣으면 부스가 너무 작아서, 높이에 맞추고 왼쪽 홀부터 보여줌
-      view.s = Math.max(fitScale, Math.min(0.62, (avail - 16) / MAP.height));
+      view.s = Math.max(fitScale, Math.min(0.62, (vh() - top - 16) / MAP.height));
       view.x = 8;
       view.y = top + 12;
     } else {
       view.s = fitScale;
       view.x = (vw() - MAP.width * view.s) / 2;
-      view.y = top + (avail - MAP.height * view.s) / 2;
+      view.y = top + (vh() - top - MAP.height * view.s) / 2;
     }
     applyView(animate);
   }
@@ -293,8 +260,8 @@
     const b = boothEls.get(no);
     if (!b) return;
     const s = Math.min(maxScale(), Math.max(view.s, FOCUS_SCALE));
-    const top = topInset();
-    const bottom = bottomEdge();
+    const top = headerH();
+    const bottom = vh() - sheetH();
     const cx = b.x - MAP.x + b.w / 2, cy = b.y + b.h / 2;
     view.s = s;
     view.x = vw() / 2 - cx * s;
@@ -308,7 +275,7 @@
     if (!bs.length) return;
     const x0 = Math.min(...bs.map((b) => b.x)) - MAP.x, x1 = Math.max(...bs.map((b) => b.x + b.w)) - MAP.x;
     const y0 = Math.min(...bs.map((b) => b.y)), y1 = Math.max(...bs.map((b) => b.y + b.h));
-    const top = topInset(), bottom = bottomEdge();
+    const top = headerH(), bottom = vh() - sheetH();
     const PAD = 48;   // 화면 가장자리와 부스 사이 여백(px)
     const s = Math.min(maxScale(), FOCUS_SCALE,
       (vw() - PAD * 2) / (x1 - x0), (bottom - top - PAD * 2) / (y1 - y0));
@@ -411,16 +378,14 @@
     }
   }, { passive: false });
 
-  $("#zoomIn").addEventListener("click", () => zoomAt(vw() / 2, (topInset() + bottomEdge()) / 2, view.s * 1.4, true));
-  $("#zoomOut").addEventListener("click", () => zoomAt(vw() / 2, (topInset() + bottomEdge()) / 2, view.s / 1.4, true));
+  $("#zoomIn").addEventListener("click", () => zoomAt(vw() / 2, (headerH() + vh() - sheetH()) / 2, view.s * 1.4, true));
+  $("#zoomOut").addEventListener("click", () => zoomAt(vw() / 2, (headerH() + vh() - sheetH()) / 2, view.s / 1.4, true));
   $("#zoomFit").addEventListener("click", () => fitView(true));
 
   let resizeTimer;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
-      measureBar();
-      syncKeyboard();
       fitScale = computeFit();
       syncSheetVars();
       if (selectedNo != null) focusBooth(selectedNo); else if (multiNos.length) focusBooths(multiNos); else applyView();
@@ -501,7 +466,7 @@
   }
 
   // 시트 상태: 닫힘 / 기본(open) / 확장(expanded)
-  const sheetMaxH = () => Math.max(240, vh() - barBottom() - topInset() - 8);   // 확장 시 검색창 바로 아래까지 (모바일: 화면 위까지)
+  const sheetMaxH = () => Math.max(240, vh() - headerH() - 8);   // 확장 시 검색창 바로 아래까지
   function syncSheetVars() {
     document.body.style.setProperty("--sheet-max", `${sheetMaxH()}px`);
     document.body.style.setProperty("--sheet-now", `${els.sheet.offsetHeight}px`);
@@ -1363,7 +1328,6 @@
       els.results.hidden = true;
       els.results.innerHTML = "";
       els.input.setAttribute("aria-expanded", "false");
-      measureBar();
       return;
     }
 
@@ -1590,8 +1554,6 @@
   /* =======================================================
    * 시작
    * ======================================================= */
-  measureBar();
-  syncKeyboard();
   buildMap();
   onFavChange();
   fitView(false, true);
