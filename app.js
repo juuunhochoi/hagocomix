@@ -51,37 +51,23 @@
     (saved.bought || []).forEach((k) => fav.bought.add(k));
   } catch (_) { /* 저장소를 쓸 수 없어도 동작 */ }
 
-  // 주소(URL)에도 즐겨찾기를 함께 담아 둠: ?fb=부스번호들&fw=부스-작품번호들&fx=산 작품들
-  //  - 서버 없이도, 인스타그램 등 앱 안 브라우저 → 외부 브라우저로 옮겨 열거나
-  //    주소를 북마크/복사해 두면 즐겨찾기가 그대로 따라감
-  (() => {
-    try {
-      const q = new URLSearchParams(location.search);
-      (q.get("fb") || "").split(",").forEach((n) => { const v = Number(n); if (n !== "" && boothByNo.has(v)) fav.booths.add(v); });
-      (q.get("fw") || "").split(",").forEach((k) => {
-        const m = /^(\d+)-(\d+)$/.exec(k);
-        if (m && boothByNo.get(+m[1])?.works[+m[2]]) fav.works.add(k);
-      });
-      (q.get("fx") || "").split(",").forEach((k) => { if (fav.works.has(k)) fav.bought.add(k); });
-    } catch (_) {}
-  })();
+  // 예전 버전이 주소에 붙여 두던 즐겨찾기(?fb=&fw=&fx=)는 읽지 않고 주소에서 지움
+  //  - 주소를 공유해도 내 즐겨찾기가 남에게 옮겨 가지 않도록
+  try {
+    const u = new URL(location.href);
+    if (["fb", "fw", "fx"].some((k) => u.searchParams.has(k))) {
+      ["fb", "fw", "fx"].forEach((k) => u.searchParams.delete(k));
+      history.replaceState(history.state, "", u.toString());
+    }
+  } catch (_) {}
   // 브라우저가 저장 공간을 임의로 비우지 않도록 요청 (지원하는 브라우저만)
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (_) {}
 
-  function favURL() {
-    const u = new URL(location.href);
-    const set = (k, v) => (v ? u.searchParams.set(k, v) : u.searchParams.delete(k));
-    set("fb", [...fav.booths].sort((a, b) => a - b).join(","));
-    set("fw", [...fav.works].sort().join(","));
-    set("fx", [...fav.bought].sort().join(","));
-    return u.toString().replace(/%2C/gi, ",");
-  }
   function saveFav() {
     fav.bought.forEach((k) => { if (!fav.works.has(k)) fav.bought.delete(k); });   // 즐겨찾기에서 빠진 작품은 구매 체크도 지움
     try {
       localStorage.setItem(FAV_KEY, JSON.stringify({ booths: [...fav.booths], works: [...fav.works], bought: [...fav.bought] }));
     } catch (_) {}
-    try { history.replaceState(history.state, "", favURL()); } catch (_) {}
   }
   const workKey = (no, i) => `${no}-${i}`;
   const isBoothFav = (no) => fav.booths.has(no);
@@ -1154,13 +1140,12 @@
   /* =======================================================
    * 앱 안 브라우저(인스타그램·카카오톡 등) 안내
    *  - 이런 브라우저는 저장 공간이 따로라 즐겨찾기가 사라지기 쉬움
-   *  - 외부 브라우저로 열 때 주소에 즐겨찾기를 담아 넘김
    * ======================================================= */
   const UA = navigator.userAgent || "";
   const IN_APP = /Instagram|FBAN|FBAV|KAKAOTALK|Line\/|NAVER\(inapp|DaumApps|Threads|everytimeApp/i.test(UA);
   const IS_ANDROID = /Android/i.test(UA);
   function openExternal() {
-    const url = favURL();
+    const url = location.href;
     if (/KAKAOTALK/i.test(UA)) { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(url); return; }
     if (IS_ANDROID) {
       const u = new URL(url);
