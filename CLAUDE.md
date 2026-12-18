@@ -22,15 +22,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **`assets/`**: `booths/NN.webp`(부스 아바타), `covers/NN-i.webp`·`c-i.webp`(작품 표지, 위탁은 `c-`).
 - **`app.js`**: 하나의 IIFE. `/* ==== */` 주석으로 구역이 나뉨: 즐겨찾기 → 유틸 → 지도 그리기 → 지도 이동/확대 → 부스 선택+하단 시트 → 즐겨찾기 사이드바 → 사진으로 내려받기(PNG) → 앱 안 브라우저 안내 → 검색 → 부스·작가 목록 사이드바 → 시작.
 
-## 편집 페이지 (`admin/`)
+## 편집 사이트
 
-- `admin/index.html`은 `index.html`을 복사해 만든 페이지라 **app.js가 찾는 id가 모두 있어야 함**. `index.html` 구조를 바꾸면 여기도 맞출 것.
-- `admin.js`가 IndexedDB(`bookfair-admin`)의 편집본으로 `BOOTHS`를 고친 뒤 `../app.js`를 동적으로 불러옴. 이미지 경로는 편집본에서 저장소 기준(`assets/...`) 또는 새 사진 `img:아이디`(Blob은 IndexedDB), 화면용 `BOOTHS`에는 `../` / `blob:` 주소로 바꿔 넣음.
-- app.js 연결 고리: `window.BOOTH_SELECT_HOOK`(있으면 하단 시트 대신 호출), `window.BOOTH_DESELECT_HOOK`, `window.MAP_LEFT_INSET`(지도 가운데 맞춤에서 왼쪽 패널 폭 제외), `window.APP = { selectBooth, deselect }`. 본 사이트에서는 모두 비어 있어 동작이 같음.
-- 기준본(`base`, 마지막 저장 상태)과 편집본(`draft`)을 비교해 붉은 점(지도·번호 상자·편집 칸)을 찍음. 작품은 `_o`(기준본에서의 순서, 새 작품 -1)로 원래 작품과 비교하며, `_o`는 `clean()`으로 비교·저장 때 뺌.
-- 저장 버튼: `buildPayload()`(data.js 글 + 새 사진 `uploads`) → `saveToServer()` → 성공하면 편집본이 기준본이 됨. **`saveToServer`는 아직 비어 있음(서버 없음)**: 기준본은 지금 IndexedDB `base`에만 저장됨. 서버를 붙이면 배포된 data.js가 기준본.
-- 뒤로가기 버튼: `undoStack`(0.8초 안 연속 입력은 하나로 묶음). 저장하면 비움. 새 사진은 되살릴 수 있게 바로 지우지 않고 `gcImages()`가 저장·시작 때 정리.
-- 사진은 144×144 / 300×450, WebP 0.8(안 되면 JPEG)로 줄임. 새 사진 경로는 `assets/{booths|covers}/NN-아이디.webp`(위탁은 `c-…`).
+부스 정보 편집 사이트는 별도 폴더 `../hagocomixadmin`(저장소 github.com/juuunhochoi/hagocomixadmin)에 독립적으로 있음(파일 공유 없음). 거기서 쓰는 `app.js`·`map.js`·`styles.css`·`data.js`·`assets/`는 이 저장소에서 복사한 것이라, 여기서 바꾼 내용이 자동으로 따라가지 않음.
+
+- 편집 사이트의 저장 버튼이 zip을 내려줌: `data.js`(전체), `theme.css`(사이트 색), 새로 올린 사진(`assets/{booths|covers}/NN-아이디.webp`). **이 저장소 맨 위 폴더에 풀어 덮어쓰고 커밋**하면 반영.
+- `theme.css`: `--map-ink`(지도 핵심색) / `--fav`(즐겨찾기) / `--select-fill`(선택한 부스). `index.html`에서 `styles.css` 다음에 읽어 덮어씀. 직접 고치기보다 편집 사이트에서 바꿀 것.
 
 ## 동작상 알아둘 점
 

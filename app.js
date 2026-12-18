@@ -199,8 +199,6 @@
   const view = { x: 0, y: 0, s: 1 };
   let fitScale = 1;
 
-  // 편집 페이지(admin)는 왼쪽에 패널이 지도를 덮으므로, 그만큼을 뺀 영역 가운데에 맞춤 (본 사이트는 0)
-  const leftInset = () => (window.MAP_LEFT_INSET ? window.MAP_LEFT_INSET() : 0);
   const vw = () => els.viewport.clientWidth;
   const vh = () => els.viewport.clientHeight;
   const headerH = () => els.panel.getBoundingClientRect().height;
@@ -234,7 +232,7 @@
   // 지도 전체가 검색창 아래 영역에 들어오는 배율
   function computeFit() {
     const top = headerH();
-    return Math.min((vw() - leftInset() - 16) / MAP.width, (vh() - top - 16) / MAP.height);
+    return Math.min((vw() - 16) / MAP.width, (vh() - top - 16) / MAP.height);
   }
 
   function fitView(animate = false, initial = false) {
@@ -247,7 +245,7 @@
       view.y = top + 12;
     } else {
       view.s = fitScale;
-      view.x = leftInset() + (vw() - leftInset() - MAP.width * view.s) / 2;
+      view.x = (vw() - MAP.width * view.s) / 2;
       view.y = top + (vh() - top - MAP.height * view.s) / 2;
     }
     applyView(animate);
@@ -261,7 +259,7 @@
     const bottom = vh() - sheetH();
     const cx = b.x - MAP.x + b.w / 2, cy = b.y + b.h / 2;
     view.s = s;
-    view.x = (leftInset() + vw()) / 2 - cx * s;
+    view.x = vw() / 2 - cx * s;
     view.y = (top + bottom) / 2 - cy * s;
     applyView(true);
   }
@@ -443,20 +441,6 @@
   function selectBooth(no) {
     const booth = boothByNo.get(no);
     if (!booth) return;
-    // 편집 페이지: 하단 시트 대신 편집 패널을 엶 (지도 표시·이동만 함께)
-    if (window.BOOTH_SELECT_HOOK) {
-      clearMulti();
-      backTo = null;
-      authorName = null;
-      els.sheetBack.hidden = true;
-      closeSheet();
-      if (selectedNo != null) markSelected(selectedNo, false);
-      selectedNo = no;
-      markSelected(no, true);
-      window.BOOTH_SELECT_HOOK(no);
-      focusBooth(no);
-      return;
-    }
     // 작가 화면에서 부스를 누르면 돌아갈 곳을 기억 (부스 → 다른 부스로 옮겨도 유지)
     if (authorKeys && authorName) {
       backTo = { name: authorName, nos: multiNos.slice(), scroll: els.works.scrollTop,
@@ -486,7 +470,6 @@
     selectedNo = null;
     closeSheet();
     try { history.replaceState(null, "", location.pathname + location.search); } catch (_) {}
-    if (window.BOOTH_DESELECT_HOOK) window.BOOTH_DESELECT_HOOK();
   }
 
   // 시트 상태: 닫힘 / 기본(open) / 확장(expanded)
@@ -617,7 +600,7 @@
     authorKeys = [];
     booths.forEach((b) => (b.works || []).forEach((w, i) => {
       if (!isMine(b, w)) return;
-      els.works.appendChild(workCard(b, w, i, true));
+      els.works.appendChild(workCard(b, w, i));
       authorKeys.push(workKey(b.no, i));
     }));
     els.sheet.classList.toggle("compact", !authorKeys.length);
@@ -639,8 +622,8 @@
     multiNos.forEach((n) => boothEls.get(n)?.g.classList.toggle("multi", !all));
   }
 
-  // 작품 카드. withBooth: 카드 아래에 어느 부스인지 표시 (누르면 그 부스로 이동)
-  function workCard(booth, w, i, withBooth = false) {
+  // 작품 카드
+  function workCard(booth, w, i) {
     const key = workKey(booth.no, i);
     const item = document.createElement("article");
     item.className = "work";
@@ -692,14 +675,6 @@
       item.append(a);
     }
     item.append(p);
-    if (withBooth) {
-      const t = document.createElement("button");
-      t.type = "button";
-      t.className = "work-booth";
-      t.textContent = boothTag(booth.no);
-      t.addEventListener("click", () => selectBooth(booth.no));
-      item.append(t);
-    }
     return item;
   }
 
@@ -1599,7 +1574,6 @@
   /* =======================================================
    * 시작
    * ======================================================= */
-  window.APP = { selectBooth, deselect };   // 편집 페이지(admin)에서 부스 선택에 씀
   buildMap();
   onFavChange();
   fitView(false, true);
