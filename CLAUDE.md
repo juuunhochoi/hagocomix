@@ -27,7 +27,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 부스 정보 편집 사이트는 별도 폴더 `../hagocomixadmin`(저장소 github.com/juuunhochoi/hagocomixadmin)에 독립적으로 있음(파일 공유 없음). 거기서 쓰는 `app.js`·`map.js`·`styles.css`·`data.js`·`assets/`는 이 저장소에서 복사한 것이라, 여기서 바꾼 내용이 자동으로 따라가지 않음.
 
 - 편집 사이트의 저장 버튼이 zip을 내려줌: `data.js`(전체), `theme.css`(사이트 색), 새로 올린 사진(`assets/{booths|covers}/NN-아이디.webp`). **이 저장소 맨 위 폴더에 풀어 덮어쓰고 커밋**하면 반영.
-- `theme.css`: `--map-ink`(지도 핵심색) / `--fav`(즐겨찾기) / `--select-fill`(선택한 부스). `index.html`에서 `styles.css` 다음에 읽어 덮어씀. 직접 고치기보다 편집 사이트에서 바꿀 것.
+- `theme.css`: `--map-ink`(지도 핵심색) / `--fav`(즐겨찾기) / `--select-fill`(선택한 부스) / `--select-mark`(선택한 부스 화살표, styles.css 에 기본값). `index.html`에서 `styles.css` 다음에 읽어 덮어씀. 직접 고치기보다 편집 사이트에서 바꿀 것.
 
 ## 동작상 알아둘 점
 
