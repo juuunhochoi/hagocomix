@@ -83,6 +83,11 @@
       <a class="sheet-link" id="sheetLink" target="_blank" rel="noopener" hidden>소개 ↗</a>
       <button type="button" class="star" id="boothStar" aria-label="부스 즐겨찾기" aria-pressed="false"></button>
     </div>
+    <!-- 부스 시트: 전체 작품 / 즐겨찾기한 작품 -->
+    <div class="result-tabs sheet-tabs" id="sheetTabs" role="group" aria-label="작품 보기" hidden>
+      <button type="button" data-tab="all" aria-pressed="true">전체 작품</button>
+      <button type="button" data-tab="fav" aria-pressed="false">즐겨찾기 <span class="count zero">(<span class="num">0</span>)</span></button>
+    </div>
     <div class="works" id="works"></div>
   </section>
 

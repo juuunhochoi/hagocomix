@@ -9,7 +9,7 @@
   --select-mark: #E5322D; /* 선택 부스 화살표 빨강 */
   --select-fill: #FFE1E6; /* 선택 부스 안쪽 연분홍 */
   --shadow: 0 6px 18px rgba(87, 92, 158, 0.18);
-  --sheet-h: min(46vh, 380px);
+  --sheet-h: calc(min(46vh, 380px) + 46px);   /* +46px: 전체 작품/즐겨찾기 탭 높이만큼 */
 }
 
 * { box-sizing: border-box; }
@@ -277,7 +277,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .works-head.booth-head button { padding: 0; border: 0; background: none; font: inherit; font-size: 13px;
   font-weight: 700; color: var(--ink); cursor: pointer; }
 .works-head.booth-head span { color: var(--ink-soft); }
-.work:not(.in-fav) .work-booth { display: none; }   /* 부스별 칸 안에서는 부스 태그 생략 */
+.work .work-booth { display: none; }   /* 부스별 칸 안에서는 부스 태그 생략 */
+.work.off { display: none; }           /* 부스 시트 '즐겨찾기' 탭에서 즐겨찾기 안 한 작품 */
+.works-head.works-empty { margin: 0; padding: 18px 0; font-weight: 500; text-align: center; }
+.sheet-tabs { flex: none; margin-top: 10px; }
+.sheet-tabs[hidden] { display: none; }
+/* 즐겨찾기 탭 개수: "(3)" 괄호와 숫자 모두 주황
+ *  - 괄호 사이 숫자 칸을 두 자리 폭으로 고정하고 가운데 정렬 → 숫자 폭이 달라도 괄호 위치가 그대로
+ *  - 0개일 때도 같은 자리를 차지한 채 감춤 → 개수가 바뀌어도 탭 높이·글씨·위치가 움직이지 않음 */
+.sheet-tabs .count { color: var(--fav); opacity: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sheet-tabs .count .num { display: inline-block; width: 2ch; text-align: center; }
+.sheet-tabs .count.zero { visibility: hidden; }
 .sheet.compact .sheet-head .avatar { width: 56px; height: 56px; }
 .sheet.compact .sheet-title { font-size: 16px; font-weight: 600; }
 .sheet.dragging { transition: none; }
@@ -427,7 +437,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* 넓은 화면 */
 @media (min-width: 720px) {
-  :root { --sheet-h: min(42vh, 360px); }
+  :root { --sheet-h: calc(min(42vh, 360px) + 46px); }
 }
 
 /* ───────────── 검색창 줄 (즐겨찾기 · 목록 버튼) ───────────── */

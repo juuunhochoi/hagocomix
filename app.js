@@ -22,6 +22,7 @@
     sheetTitle: $("#sheetTitle"),
     sheetLink: $("#sheetLink"),
     sheetBack: $("#sheetBack"),
+    sheetTabs: $("#sheetTabs"),
     boothStar: $("#boothStar"),
     works: $("#works"),
     favBtn: $("#favBtn"),
@@ -392,6 +393,7 @@
   let selectedNo = null;
   let multiNos = [];
   let authorKeys = null;   // 작가 시트에 보이는 작품들의 즐겨찾기 키 (부스 시트일 때는 null)
+  let sheetTab = "all";    // 부스 시트 탭: all(전체 작품) / fav(즐겨찾기한 작품)
 
   // 부스 선택 표시 켜기/끄기 (연분홍 + 붉은 화살표)
   function markSelected(no, on) {
@@ -449,6 +451,7 @@
     if (selectedNo != null) markSelected(selectedNo, false);
     selectedNo = no;
     markSelected(no, true);
+    sheetTab = "all";   // 부스를 새로 열면 항상 전체 작품부터
     renderSheet(booth);
     els.sheetBack.hidden = !backTo;
     els.works.scrollTop = 0;
@@ -508,34 +511,28 @@
     els.works.innerHTML = "";
     const hasWorks = !!(booth.works && booth.works.length);
     els.sheet.classList.toggle("compact", !hasWorks);   // 작품 정보가 없으면 헤더만 보이는 작은 시트
+    els.sheetTabs.hidden = !hasWorks;
     if (!hasWorks) return;
     booth.works.forEach((w, i) => els.works.appendChild(workCard(booth, w, i)));
     arrangeWorks();
   }
 
   // 작품 칸 정렬
-  //  - 부스 시트: 즐겨찾기한 작품이 있으면 위에 따로 모으고, 나머지는 아래에 원래 순서대로
-  //  - 작가 시트(authorKeys): 즐겨찾기와 상관없이 부스별 칸에 원래 순서대로
+  //  - 부스 시트: 원래 순서대로. '즐겨찾기' 탭이면 즐겨찾기한 작품만 (탭 이름에 개수 표시)
+  //  - 작가 시트(authorKeys): 부스별 칸에 원래 순서대로
   function arrangeWorks() {
     els.works.querySelectorAll(".works-head").forEach((h) => h.remove());
     const cards = [...els.works.querySelectorAll(".work")];
-    cards.forEach((c, i) => { if (c.dataset.order == null) c.dataset.order = i; });
-    const byOrder = (a, b) => a.dataset.order - b.dataset.order;
-    const pickFav = (c) => !authorKeys && fav.works.has(c.dataset.key);
-    const favs = cards.filter(pickFav).sort(byOrder);
-    const rest = cards.filter((c) => !pickFav(c)).sort(byOrder);
     const head = (text) => {
       const h = document.createElement("div");
       h.className = "works-head";
       h.textContent = text;
       return h;
     };
-    cards.forEach((c) => c.classList.toggle("in-fav", favs.includes(c)));   // 부스 태그는 즐겨찾기 칸에서만
-    if (favs.length) els.works.append(head(`즐겨찾기한 작품 ${favs.length}`), ...favs);
 
     if (authorKeys) {
       const byBooth = new Map();
-      rest.forEach((c) => {
+      cards.forEach((c) => {
         const no = Number(c.dataset.booth);
         if (!byBooth.has(no)) byBooth.set(no, []);
         byBooth.get(no).push(c);
@@ -550,8 +547,27 @@
       });
       return;
     }
-    if (rest.length) els.works.append(...(favs.length ? [head("다른 작품")] : []), ...rest);
+    const favCount = cards.filter((c) => fav.works.has(c.dataset.key)).length;
+    const countEl = els.sheetTabs.querySelector(".count");
+    countEl.querySelector(".num").textContent = favCount;
+    countEl.classList.toggle("zero", !favCount);   // 0개면 숫자만 감춤 (자리는 그대로)
+    els.sheetTabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === sheetTab)));
+    const onlyFav = sheetTab === "fav";
+    cards.forEach((c) => c.classList.toggle("off", onlyFav && !fav.works.has(c.dataset.key)));
+    if (onlyFav && !favCount) {
+      const h = head("아직 즐겨찾기한 작품이 없어요. 작품 옆 ☆를 눌러 추가해 보세요.");
+      h.classList.add("works-empty");
+      els.works.append(h);
+    }
   }
+
+  els.sheetTabs.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tab]");
+    if (!b || b.dataset.tab === sheetTab) return;
+    sheetTab = b.dataset.tab;
+    arrangeWorks();
+    els.works.scrollTop = 0;
+  });
 
   // 작가 프로필: 작가 이름과 같은 부스가 있으면 그 부스 사진, 없으면 이름 첫 글자
   function paintAuthorAvatar(el, name, booths) {
@@ -580,6 +596,7 @@
       return splitAuthors(w.author).some((a) => norm(a) === q);
     };
     els.works.innerHTML = "";
+    els.sheetTabs.hidden = true;   // 작가 시트에는 탭 없음
     authorKeys = [];
     booths.forEach((b) => (b.works || []).forEach((w, i) => {
       if (!isMine(b, w)) return;
